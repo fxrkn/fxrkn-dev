@@ -1,21 +1,44 @@
 ---
+// Admin home: numbers at a glance + the most common actions.
+import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { a } from '../../i18n/admin';
+import { contentCounts } from '../../lib/db/content';
 
-const sections = [
-	['/admin/projects/', a['nav.projects']],
-	['/admin/posts/', a['nav.posts']],
-	['/admin/texts/', a['nav.texts']],
-	['/admin/repos/', a['nav.repos']],
-	['/admin/media/', a['nav.media']],
-	['/admin/cv/', a['nav.cv']],
+const c = await contentCounts(env.DB);
+
+const stats = [
+	{ href: '/admin/projects/?filter=projects', label: a['dash.projects'], value: c.projects },
+	{ href: '/admin/projects/?filter=github', label: a['dash.repos'], value: c.repos },
+	{ href: '/admin/projects/?filter=mods', label: a['dash.mods'], value: c.mods },
+	{ href: '/admin/projects/?filter=drafts', label: a['dash.drafts'], value: c.drafts },
+	{ href: '/admin/posts/', label: a['nav.posts'], value: c.posts },
+	{ href: '/admin/media/', label: a['nav.media'], value: c.media },
+];
+
+const actions = [
+	{ href: '/admin/projects/new', label: `+ ${a['project.new']}` },
+	{ href: '/admin/projects/import', label: a['steam.title'] },
+	{ href: '/admin/repos/', label: a['nav.repos'] },
+	{ href: '/admin/texts/', label: a['nav.texts'] },
+	{ href: '/admin/cv/', label: a['nav.cv'] },
 ];
 ---
 
 <AdminLayout title={a['nav.dashboard']}>
-	<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3">
-		{sections.map(([href, label]) => (
-			<li><a href={href} class="block rounded border bg-white p-4">{label}</a></li>
+	<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+		{stats.map((s) => (
+			<li>
+				<a href={s.href} class="block rounded-lg border bg-surface p-4 transition-colors hover:border-line-strong">
+					<span class="block text-3xl font-semibold tracking-tight">{s.value}</span>
+					<span class="mt-1 block text-sm text-muted">{s.label}</span>
+				</a>
+			</li>
 		))}
 	</ul>
+
+	<h2 class="mt-10 mb-3 text-sm font-medium text-muted">{a['dash.actions']}</h2>
+	<div class="flex flex-wrap gap-3">
+		{actions.map((x, i) => <a href={x.href} class:list={['btn', i > 0 && 'btn-ghost']}>{x.label}</a>)}
+	</div>
 </AdminLayout>

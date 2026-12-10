@@ -1,22 +1,29 @@
 ---
-// One project in a list: cover (if any), title, summary, stack line; label (category / GitHub) on the right.
+// One item in a list: cover (if any), title, summary, badge + stack line; label (type / GitHub) on the right.
 // The whole row is a link. No placeholder when there is no cover.
+// square: square thumbnail kept on the left on phones too (used for game mods).
 import Cover from './Cover.astro';
+import OpenSourceBadge from './OpenSourceBadge.astro';
 import type { CardData } from '../lib/project-cards';
 
-type Props = CardData;
+type Props = CardData & { square?: boolean };
 
-const { href, title, summary, label, meta, image, external } = Astro.props;
+const { href, title, summary, label, meta, image, external, openSource, square } = Astro.props;
 ---
 
 <li class="border-b border-line">
 	<a
 		href={href}
 		rel={external ? 'noopener' : undefined}
-		class="group -mx-3 flex flex-col gap-4 rounded-lg px-3 py-5 transition-colors hover:bg-surface sm:flex-row sm:gap-6"
+		class:list={[
+			'group -mx-3 flex rounded-lg px-3 py-5 transition-colors hover:bg-surface',
+			square ? 'flex-row gap-4 sm:gap-6' : 'flex-col gap-4 sm:flex-row sm:gap-6',
+		]}
 	>
-		{image && <Cover {...image} />}
+		{image && <Cover {...image} square={square} />}
 		<div class="min-w-0 flex-1">
+			<!-- Square rows (mods) put the label above the title: next to it, it squeezes the title on phones -->
+			{square && label && <p class="eyebrow mb-1.5">{label}</p>}
 			<div class="flex items-baseline gap-4">
 				<h3 class="min-w-0 text-[17px] font-medium tracking-tight break-words transition-colors group-hover:text-accent">
 					{title}
@@ -24,10 +31,15 @@ const { href, title, summary, label, meta, image, external } = Astro.props;
 						{external ? <path d="M7 17L17 7M8 7h9v9"></path> : <path d="M5 12h14M13 6l6 6-6 6"></path>}
 					</svg>
 				</h3>
-				{label && <span class="eyebrow ml-auto shrink-0">{label}</span>}
+				{!square && label && <span class="eyebrow ml-auto shrink-0">{label}</span>}
 			</div>
 			{summary && <p class="mt-1.5 line-clamp-2 max-w-2xl text-muted">{summary}</p>}
-			{meta && <p class="mt-2.5 font-mono text-xs text-faint">{meta}</p>}
+			{(openSource || meta) && (
+				<div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+					{openSource && <OpenSourceBadge label={openSource} />}
+					{meta && <p class="font-mono text-xs text-faint">{meta}</p>}
+				</div>
+			)}
 		</div>
 	</a>
 </li>

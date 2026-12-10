@@ -3,6 +3,11 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { a } from '../../i18n/admin';
 import { getAllRepos, getRepoSettings, saveRepoSettings } from '../../lib/github';
+import { PROJECT_CATEGORIES, isCategory } from '../../lib/db/content';
+import { useTranslations } from '../../i18n/ui';
+
+// Type names as shown on the Turkish site
+const label = useTranslations('tr');
 
 const db = env.DB;
 let refresh = false;
@@ -14,11 +19,15 @@ if (Astro.request.method === 'POST') {
 	} else {
 		// Only names that really exist in the (public) repo list are accepted
 		const known = new Set((await getAllRepos(db)).map((r) => r.name));
-		const settings = [...known].map((name) => ({
-			name,
-			is_visible: form.has(`visible:${name}`) ? 1 : 0,
-			sort_order: Number.parseInt(String(form.get(`order:${name}`) ?? '0'), 10) || 0,
-		}));
+		const settings = [...known].map((name) => {
+			const category = String(form.get(`category:${name}`) ?? '');
+			return {
+				name,
+				is_visible: form.has(`visible:${name}`) ? 1 : 0,
+				sort_order: Number.parseInt(String(form.get(`order:${name}`) ?? '0'), 10) || 0,
+				category: isCategory(category) ? category : null, // only known keys are stored
+			};
+		});
 		await saveRepoSettings(db, settings);
 		return Astro.redirect('/admin/repos/?saved=1');
 	}
@@ -30,7 +39,7 @@ const saved = Astro.url.searchParams.has('saved');
 ---
 
 <AdminLayout title={a['nav.repos']}>
-	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
 	<p class="mb-4 text-sm opacity-70">{a['repos.hint']}</p>
 
 	<form method="post" class="mb-6">
@@ -39,8 +48,8 @@ const saved = Astro.url.searchParams.has('saved');
 
 	{repos.length === 0 ? <p>{a['common.empty']}</p> : (
 		<form method="post" class="admin-form">
-			<table class="w-full bg-white text-left">
-				<thead><tr><th class="p-2"></th><th class="p-2">Repo</th><th class="p-2">{a['field.sortOrder']}</th></tr></thead>
+			<table class="w-full bg-surface text-left">
+				<thead><tr><th class="p-2"></th><th class="p-2">Repo</th><th class="p-2">{a['field.category']}</th><th class="p-2">{a['field.sortOrder']}</th></tr></thead>
 				<tbody>
 					{repos.map((r) => (
 						<tr class="border-t">
@@ -50,6 +59,14 @@ const saved = Astro.url.searchParams.has('saved');
 							<td class="p-2">
 								<strong>{r.name}</strong>
 								{r.description && <div class="text-sm opacity-60">{r.description}</div>}
+							</td>
+							<td class="p-2">
+								<select name={`category:${r.name}`}>
+									<option value="">—</option>
+									{PROJECT_CATEGORIES.map((c) => (
+										<option value={c} selected={settings.get(r.name)?.category === c}>{label(`category.${c}`)}</option>
+									))}
+								</select>
 							</td>
 							<td class="p-2">
 								<input type="number" name={`order:${r.name}`} value={settings.get(r.name)?.sort_order ?? 0} class="w-20" />

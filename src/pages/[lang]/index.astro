@@ -2,12 +2,14 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ProjectRow from '../../components/ProjectRow.astro';
+import OpenSourceBadge from '../../components/OpenSourceBadge.astro';
 import { site } from '../../config/site';
 import { formatDate, isLang, useTranslations } from '../../i18n/ui';
 import { getTexts, listProjects, listPublishedPosts, localized, parseStack } from '../../lib/db/content';
 import { coverImages, mediaUrl } from '../../lib/db/media';
 import { getVisibleRepos } from '../../lib/github';
-import { projectCard, repoCard } from '../../lib/project-cards';
+import { allCards, projectCard } from '../../lib/project-cards';
+import ModCarousel from '../../components/ModCarousel.astro';
 
 const { lang } = Astro.params;
 if (!isLang(lang)) return Astro.rewrite('/404');
@@ -27,11 +29,11 @@ const featured = projects.find((p) => p.is_featured);
 const featuredCover = featured ? covers.get(featured.id) : undefined;
 const featuredStack = featured ? parseStack(featured) : [];
 
-const cards = [
-	...projects.filter((p) => p !== featured).map((p) => projectCard(p, lang, covers.get(p.id))),
-	...repos.map((r) => repoCard(r, lang)),
-];
+const cards = allCards(projects.filter((p) => p !== featured), repos, lang, covers);
 const shownCards = cards.slice(0, 5);
+
+// Game mods showcase: one at a time, rotating, same order as the mods page
+const mods = projects.filter((p) => p.category === 'mod' && p !== featured).map((p) => projectCard(p, lang, covers.get(p.id)));
 
 const profile = {
 	name: texts['profile.name'],
@@ -105,7 +107,7 @@ const name = profile.name ?? site.owner;
 		<section class="mt-24">
 			<h2 class="eyebrow">{t('home.current')}</h2>
 			<a
-				href={`/${lang}/projects/${featured.slug}/`}
+				href={`/${lang}/${featured.category === 'mod' ? 'mods' : 'projects'}/${featured.slug}/`}
 				class="group mt-5 block overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-line-strong"
 			>
 				{featuredCover && (
@@ -116,12 +118,17 @@ const name = profile.name ?? site.owner;
 					/>
 				)}
 				<div class="p-6 sm:p-8">
-					{featured.category && <p class="eyebrow">{t(`category.${featured.category}`)}</p>}
+					{(featured.category || featured.source_url) && (
+						<div class="flex flex-wrap items-center gap-3">
+							{featured.category && <p class="eyebrow">{t(`category.${featured.category}`)}</p>}
+							{featured.source_url && <OpenSourceBadge label={t('projects.openSource')} />}
+						</div>
+					)}
 					<h3 class="mt-2 flex items-center gap-3 text-2xl font-semibold tracking-tight">
 						<span class="transition-colors group-hover:text-accent">{localized(featured, 'title', lang)}</span>
 						<svg class="nudge shrink-0 text-faint" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
 					</h3>
-					<p class="mt-2 max-w-2xl text-muted">{localized(featured, 'summary', lang)}</p>
+					{localized(featured, 'summary', lang) && <p class="mt-2 max-w-2xl text-muted">{localized(featured, 'summary', lang)}</p>}
 					{featuredStack.length > 0 && (
 						<ul class="mt-5 flex flex-wrap gap-1.5">
 							{featuredStack.map((s) => <li class="tag">{s}</li>)}
@@ -144,6 +151,21 @@ const name = profile.name ?? site.owner;
 			<ul>
 				{shownCards.map((card) => <ProjectRow {...card} />)}
 			</ul>
+		</section>
+	)}
+
+	{mods.length > 0 && (
+		<section class="mt-24">
+			<div class="flex items-baseline justify-between gap-4 border-b border-line pb-3">
+				<h2 class="eyebrow">{t('mods.title')}</h2>
+				<a href={`/${lang}/mods/`} class="link text-sm">{t('mods.back')}</a>
+			</div>
+			<div class="mt-6">
+				<ModCarousel
+					mods={mods}
+					labels={{ pause: t('carousel.pause'), play: t('carousel.play'), show: t('carousel.show') }}
+				/>
+			</div>
 		</section>
 	)}
 

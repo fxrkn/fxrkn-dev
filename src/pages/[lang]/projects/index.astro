@@ -1,42 +1,33 @@
 ---
+// Projects list (GitHub repos + manual projects), filterable by type. Game mods have their own page (/mods/).
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import ProjectRow from '../../../components/ProjectRow.astro';
 import { isLang, useTranslations } from '../../../i18n/ui';
-import { isCategory, listProjects, usedCategories } from '../../../lib/db/content';
+import { isCategory, listProjects } from '../../../lib/db/content';
 import { coverImages } from '../../../lib/db/media';
 import { getVisibleRepos } from '../../../lib/github';
-import { projectCard, repoCard } from '../../../lib/project-cards';
+import { allCards, usedTypes } from '../../../lib/project-cards';
 
 const { lang } = Astro.params;
 if (!isLang(lang)) return Astro.rewrite('/404');
 const t = useTranslations(lang);
 
-// ?category=web filters the list; unknown values are ignored
+// ?category=tools filters the list; unknown values are ignored
 const param = Astro.url.searchParams.get('category');
-const category = isCategory(param) ? param : null;
+const category = isCategory(param) && param !== 'mod' ? param : null;
 
 const db = env.DB;
-const [projects, repos, covers, categories] = await Promise.all([
-	listProjects(db, true),
-	getVisibleRepos(db),
-	coverImages(db),
-	usedCategories(db),
-]);
+const [projects, repos, covers] = await Promise.all([listProjects(db, true), getVisibleRepos(db), coverImages(db)]);
+const all = allCards(projects, repos, lang, covers);
+const types = usedTypes(all);
+const cards = category ? all.filter((c) => (c.category ?? 'other') === category) : all;
+const hasMods = projects.some((p) => p.category === 'mod');
 
-const cards = [
-	...projects.filter((p) => !category || p.category === category).map((p) => projectCard(p, lang, covers.get(p.id))),
-	// Repos have no category, so they only show in the unfiltered list
-	...(category ? [] : repos.map((r) => repoCard(r, lang))),
-];
-
+const base = `/${lang}/projects/`;
 const filters = [
-	{ href: `/${lang}/projects/`, label: t('projects.all'), active: !category },
-	...categories.map((c) => ({
-		href: `/${lang}/projects/?category=${c}`,
-		label: t(`category.${c}`),
-		active: c === category,
-	})),
+	{ href: base, label: t('projects.all'), active: !category },
+	...types.map((c) => ({ href: `${base}?category=${c}`, label: t(`categories.${c}`), active: c === category })),
 ];
 ---
 
@@ -44,7 +35,7 @@ const filters = [
 	<h1 class="text-4xl font-semibold tracking-tight">{t('projects.title')}</h1>
 	<p class="mt-4 max-w-2xl text-[17px] text-muted">{t('projects.intro')}</p>
 
-	{categories.length > 0 && (
+	{types.length > 1 && (
 		<nav class="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-b border-line" aria-label={t('nav.categories')}>
 			{filters.map((f) => (
 				<a
@@ -64,8 +55,16 @@ const filters = [
 	{cards.length === 0 ? (
 		<p class="mt-8 text-muted">{t('projects.empty')}</p>
 	) : (
-		<ul class:list={[categories.length === 0 && 'mt-12 border-t border-line']}>
+		<ul class:list={[types.length <= 1 && 'mt-12 border-t border-line']}>
 			{cards.map((card) => <ProjectRow {...card} />)}
 		</ul>
+	)}
+
+	<!-- Quiet pointer to the mods page -->
+	{hasMods && (
+		<a href={`/${lang}/mods/`} class="group mt-12 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink">
+			{t('projects.toMods')}
+			<svg class="nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+		</a>
 	)}
 </Layout>

@@ -1,0 +1,16 @@
+---
+import { env } from 'cloudflare:workers';
+import ProjectDetail from '../../../components/ProjectDetail.astro';
+import { isLang } from '../../../i18n/ui';
+import { getPublishedProject } from '../../../lib/db/content';
+
+const { lang, slug } = Astro.params;
+if (!isLang(lang)) return Astro.rewrite('/404');
+
+const project = slug ? await getPublishedProject(env.DB, slug) : null;
+if (!project) return Astro.rewrite('/404');
+// Everything that is not a game mod lives under /projects/
+if (project.category !== 'mod') return Astro.redirect(`/${lang}/projects/${project.slug}/`, 301);
+---
+
+<ProjectDetail project={project} lang={lang} />

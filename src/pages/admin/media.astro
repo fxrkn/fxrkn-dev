@@ -45,10 +45,13 @@ if (Astro.request.method === 'POST') {
 	} else if (action === 'update') {
 		await updateMedia(db, int(form, 'id'), data);
 		return Astro.redirect('/admin/media/?saved=1');
-	} else if (!upload || !ALLOWED_IMAGE_TYPES[upload.type] || upload.size > MAX_IMAGE_BYTES) {
+	} else if (
+		!upload || upload.size > MAX_IMAGE_BYTES ||
+		// Type is checked from the file's bytes, not its name (a GIF named .jpg stays a GIF)
+		!(await uploadMedia(db, env.MEDIA, new Uint8Array(await upload.arrayBuffer()), data))
+	) {
 		error = a['media.typeInvalid'];
 	} else {
-		await uploadMedia(db, env.MEDIA, upload, data);
 		return Astro.redirect('/admin/media/?saved=1');
 	}
 }
@@ -58,11 +61,11 @@ const saved = Astro.url.searchParams.has('saved');
 ---
 
 <AdminLayout title={a['nav.media']}>
-	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
-	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
-	<p class="mb-4 text-sm text-neutral-600">{a['media.hint']}</p>
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
+	<p class="mb-4 text-sm text-muted">{a['media.hint']}</p>
 
-	<form method="post" enctype="multipart/form-data" class="admin-form mb-8 rounded border bg-white p-4">
+	<form method="post" enctype="multipart/form-data" class="admin-form mb-8 rounded border bg-surface p-4">
 		<label>{a['field.file']}<input type="file" name="file" accept={Object.keys(ALLOWED_IMAGE_TYPES).join(',')} required /></label>
 		<label>
 			{a['field.owner']}
@@ -86,7 +89,7 @@ const saved = Astro.url.searchParams.has('saved');
 	{media.length === 0 ? <p>{a['common.empty']}</p> : (
 		<ul class="grid gap-4 sm:grid-cols-2">
 			{media.map((m) => (
-				<li class="rounded border bg-white p-3">
+				<li class="rounded border bg-surface p-3">
 					<img src={mediaUrl(m)} alt={m.alt_tr} class="mb-2 h-40 w-full object-contain" loading="lazy" />
 					<form method="post" class="admin-form">
 						<input type="hidden" name="id" value={m.id} />

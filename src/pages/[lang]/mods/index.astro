@@ -1,0 +1,72 @@
+---
+// Game mods: one list per game ("Left 4 Dead 2 · 6"), square preview on the left, text on the right.
+// Same row style as the projects page.
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import ProjectRow from '../../../components/ProjectRow.astro';
+import { site } from '../../../config/site';
+import { isLang, useTranslations } from '../../../i18n/ui';
+import { listProjects, parseStack } from '../../../lib/db/content';
+import { coverImages } from '../../../lib/db/media';
+import { platformName } from '../../../lib/platforms';
+import { projectCard, type CardData } from '../../../lib/project-cards';
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return Astro.rewrite('/404');
+const t = useTranslations(lang);
+
+const db = env.DB;
+const [projects, covers] = await Promise.all([listProjects(db, true), coverImages(db)]);
+
+// Group by game: the first "tech" entry of a mod is its game (set by the Steam import)
+const games = new Map<string, CardData[]>();
+for (const p of projects.filter((p) => p.category === 'mod')) {
+	const game = parseStack(p)[0] ?? t('categories.other');
+	// The game is already the heading, so the row shows the rest of the stack (if any)
+	const card = { ...projectCard(p, lang, covers.get(p.id)), meta: parseStack(p).slice(1).join(' · ') || null };
+	games.set(game, [...(games.get(game) ?? []), card]);
+}
+
+// Only links whose platform is known get a button (label = platform name)
+const profiles = site.modProfiles
+	.map((href) => ({ href, label: platformName(href) }))
+	.filter((p): p is { href: string; label: string } => p.label !== null);
+---
+
+<Layout title={t('mods.title')} lang={lang} description={t('mods.intro')}>
+	<h1 class="text-4xl font-semibold tracking-tight">{t('mods.title')}</h1>
+	<p class="mt-4 max-w-2xl text-[17px] text-muted">{t('mods.intro')}</p>
+	{profiles.length > 0 && (
+		<div class="mt-8 flex flex-wrap gap-3">
+			{profiles.map((p) => (
+				<a href={p.href} rel="noopener me" class="btn btn-ghost group">
+					{p.label}
+					<svg class="nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"></path></svg>
+				</a>
+			))}
+		</div>
+	)}
+
+	{games.size === 0 ? (
+		<p class="mt-12 text-muted">{t('mods.empty')}</p>
+	) : (
+		[...games].map(([game, mods]) => (
+			<section class="mt-16" aria-label={game}>
+				<h2 class="flex items-baseline gap-2 border-b border-line pb-3">
+					<span class="eyebrow">{game}</span>
+					<span class="font-mono text-xs text-faint" aria-hidden="true">·</span>
+					<span class="font-mono text-xs text-faint">{mods.length}</span>
+				</h2>
+				<ul>
+					{mods.map((card) => <ProjectRow {...card} square />)}
+				</ul>
+			</section>
+		))
+	)}
+
+	<!-- Quiet pointer back to the other work -->
+	<a href={`/${lang}/projects/`} class="group mt-12 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink">
+		{t('mods.toProjects')}
+		<svg class="nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+	</a>
+</Layout>

@@ -1,4 +1,11 @@
 ---
+// Admin panel frame. Uses the site's palette and theme (light/dark, same localStorage setting),
+// so opening the panel at night is not a flashbang.
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-ext-400.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-ext-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
 import '../styles/global.css';
 import { a } from '../i18n/admin';
 
@@ -8,6 +15,7 @@ interface Props {
 
 const { title } = Astro.props;
 const admin = Astro.locals.admin;
+const path = Astro.url.pathname;
 
 const links = [
 	['/admin/', a['nav.dashboard']],
@@ -17,41 +25,113 @@ const links = [
 	['/admin/repos/', a['nav.repos']],
 	['/admin/media/', a['nav.media']],
 	['/admin/cv/', a['nav.cv']],
-];
+].map(([href, label]) => ({
+	href,
+	label,
+	// "/admin/" only matches itself; the others also match their sub pages
+	active: href === '/admin/' ? path === '/admin/' || path === '/admin' : path.startsWith(href.slice(0, -1)),
+}));
 ---
 
 <html lang="tr">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="robots" content="noindex" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<title>{title} | {a['title']}</title>
+		<script is:inline>
+			const saved = localStorage.getItem('theme');
+			const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+			document.documentElement.classList.toggle('dark', dark);
+		</script>
 	</head>
-	<body class="min-h-screen bg-neutral-100 text-neutral-900">
+	<body class="admin min-h-screen bg-page font-sans text-[15px] leading-relaxed text-ink">
 		{admin && (
-			<header class="flex flex-wrap items-center gap-4 border-b bg-white px-6 py-3">
-				{links.map(([href, label]) => <a href={href}>{label}</a>)}
-				<a href="/" class="ml-auto">{a['nav.site']}</a>
-				<form method="post" action="/admin/logout">
-					<button>{a['logout']} ({admin.username})</button>
-				</form>
+			<header class="sticky top-0 z-40 border-b border-line bg-page/85 backdrop-blur-md">
+				<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-3 text-sm">
+					<span class="font-mono text-faint">admin</span>
+					<nav class="flex flex-wrap items-center gap-x-4 gap-y-1">
+						{links.map((l) => (
+							<a
+								href={l.href}
+								aria-current={l.active ? 'page' : undefined}
+								class:list={['transition-colors hover:text-ink', l.active ? 'text-ink' : 'text-muted']}
+							>
+								{l.label}
+							</a>
+						))}
+					</nav>
+					<div class="ml-auto flex items-center gap-3">
+						<a href="/" class="text-muted transition-colors hover:text-ink">{a['nav.site']} ↗</a>
+						<form method="post" action="/admin/logout">
+							<button class="cursor-pointer text-muted transition-colors hover:text-ink">{a['logout']} ({admin.username})</button>
+						</form>
+						<button
+							id="theme-toggle"
+							type="button"
+							aria-label="Temayı değiştir"
+							class="flex size-8 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-line/60 hover:text-ink"
+						>
+							<svg class="dark:hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+							<svg class="hidden dark:block" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+						</button>
+					</div>
+				</div>
 			</header>
 		)}
-		<main class="mx-auto max-w-4xl p-6">
-			<h1 class="mb-6 text-2xl font-bold">{title}</h1>
+		<main class="mx-auto max-w-5xl px-6 py-10">
+			<h1 class="mb-8 text-2xl font-semibold tracking-tight">{title}</h1>
 			<slot />
 		</main>
+
+		<script>
+			document.getElementById('theme-toggle')?.addEventListener('click', () => {
+				const dark = document.documentElement.classList.toggle('dark');
+				localStorage.setItem('theme', dark ? 'dark' : 'light');
+			});
+		</script>
 	</body>
 </html>
 
 <style is:global>
 	@reference "../styles/global.css";
-	.admin-form { @apply flex flex-col gap-3; }
-	.admin-form label { @apply flex flex-col gap-1 text-sm; }
-	.admin-form input:not([type='checkbox']), .admin-form textarea, .admin-form select {
-		@apply rounded border bg-white p-2;
+
+	/*
+	  Plain "border" in the admin pages uses the theme's line color (Tailwind's default is currentColor).
+	  In the base layer, so components (.btn) and utilities (border-ok/40) still win.
+	*/
+	@layer base {
+		.admin :where(*, ::before, ::after) { border-color: var(--line); }
 	}
-	.btn { @apply rounded bg-neutral-900 px-3 py-1 text-white; }
-	.btn-danger { @apply rounded bg-red-700 px-3 py-1 text-white; }
-	.msg { @apply mb-4 rounded border p-3; }
+	.admin a:not(.btn) { text-underline-offset: 3px; }
+
+	.admin-form { @apply flex flex-col gap-4; }
+	.admin-form label { @apply flex flex-col gap-1.5 text-sm text-muted; }
+	.admin input:not([type='checkbox']):not([type='radio']), .admin textarea, .admin select {
+		@apply rounded-md border border-line bg-surface px-3 py-2 text-[15px] text-ink transition-colors;
+	}
+	.admin input:focus, .admin textarea:focus, .admin select:focus {
+		@apply border-line-strong outline-2 outline-offset-1 outline-accent/40;
+	}
+	.admin input[type='file'] { @apply cursor-pointer; }
+	.admin input[type='checkbox'] { @apply size-4 accent-[var(--accent)]; }
+	.admin table th { @apply text-sm font-medium text-muted; }
+
+	/* Form sections (fieldset / details / section) with a heading */
+	.admin-section { @apply flex flex-col gap-4 rounded-xl border border-line bg-surface p-5; }
+	.admin-section > legend, .admin-section > summary, .admin-section > .legend {
+		@apply text-base font-semibold text-ink;
+	}
+	.admin-section > legend { @apply float-left mb-1 w-full; } /* keeps the legend inside the box */
+	.admin-section > summary { @apply cursor-pointer select-none; }
+	.admin-section > summary::marker { color: var(--faint); }
+	.admin .hint { @apply -mt-1 text-xs text-faint; }
+
+	.btn-danger {
+		@apply cursor-pointer rounded-md border border-red-600/40 px-3.5 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-600/10 dark:text-red-400;
+	}
+	.msg { @apply mb-5 rounded-md border px-4 py-3 text-sm; }
+	.msg-ok { @apply border-ok/40 bg-ok/10 text-ink; }
+	.msg-error { @apply border-red-600/40 bg-red-600/10 text-ink; }
 </style>

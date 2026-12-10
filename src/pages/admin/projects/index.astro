@@ -1,21 +1,146 @@
 ---
+// Admin list of everything shown as work: manual projects, game mods and GitHub repos.
+// Filters: all / projects / GitHub / mods / drafts. One click: publish / unpublish (projects), show / hide (repos).
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { a } from '../../../i18n/admin';
-import { listProjects } from '../../../lib/db/content';
+import { useTranslations } from '../../../i18n/ui';
+import { isCategory, listProjects, setProjectPublished } from '../../../lib/db/content';
+import { coverImages, mediaUrl } from '../../../lib/db/media';
+import { int, str } from '../../../lib/form';
+import { getAllRepos, getRepoSettings, setRepoVisible } from '../../../lib/github';
 
-const projects = await listProjects(env.DB, false);
+const label = useTranslations('tr');
+const db = env.DB;
+
+const FILTERS = ['all', 'projects', 'github', 'mods', 'drafts'] as const;
+type Filter = (typeof FILTERS)[number];
+const param = Astro.url.searchParams.get('filter') as Filter;
+const filter: Filter = FILTERS.includes(param) ? param : 'all';
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = str(form, 'action');
+	if (action === 'publish' || action === 'unpublish') {
+		await setProjectPublished(db, int(form, 'id'), action === 'publish');
+	} else if (action === 'show' || action === 'hide') {
+		// Only names that really exist in the (public) GitHub list are accepted
+		const name = str(form, 'repo');
+		if ((await getAllRepos(db)).some((r) => r.name === name)) await setRepoVisible(db, name, action === 'show');
+	}
+	return Astro.redirect(`/admin/projects/?filter=${filter}`); // back to the same filter
+}
+
+const [projects, covers, repos, repoSettings] = await Promise.all([
+	listProjects(db, false), coverImages(db), getAllRepos(db), getRepoSettings(db),
+]);
+const settings = new Map(repoSettings.map((s) => [s.name, s]));
+
+// One row shape for projects and repos
+interface Row {
+	kind: 'project' | 'repo';
+	key: string; // project id or repo name (sent back by the buttons)
+	title: string;
+	sub: string;
+	cover: string | null;
+	live: boolean; // published (project) / visible (repo)
+	isMod: boolean;
+	editHref: string;
+	liveHref: string | null;
+}
+const typeName = (c: string | null) => (isCategory(c) ? label(`category.${c}`) : '—');
+
+const rows: Row[] = [
+	...repos.map((r) => {
+		const s = settings.get(r.name);
+		return {
+			kind: 'repo' as const,
+			key: r.name,
+			title: r.name,
+			// "GitHub · Araç · Python"; parts that are not set are left out
+			sub: ['GitHub', s?.category ? typeName(s.category) : null, r.language].filter(Boolean).join(' · '),
+			cover: null,
+			live: !!s?.is_visible,
+			isMod: false,
+			editHref: '/admin/repos/', // type and order are set there
+			liveHref: r.html_url,
+		};
+	}),
+	...projects.map((p) => ({
+		kind: 'project' as const,
+		key: String(p.id),
+		title: p.title_tr,
+		sub: `${typeName(p.category)} · /${p.slug}`,
+		cover: covers.get(p.id) ? mediaUrl(covers.get(p.id)!) : null,
+		live: !!p.is_published,
+		isMod: p.category === 'mod',
+		editHref: `/admin/projects/${p.id}`,
+		liveHref: p.is_published ? `/tr/${p.category === 'mod' ? 'mods' : 'projects'}/${p.slug}/` : null,
+	})),
+];
+
+const match: Record<Filter, (r: Row) => boolean> = {
+	all: () => true,
+	projects: (r) => r.kind === 'project' && !r.isMod,
+	github: (r) => r.kind === 'repo',
+	mods: (r) => r.isMod,
+	drafts: (r) => r.kind === 'project' && !r.live,
+};
+const shown = rows.filter(match[filter]);
 ---
 
 <AdminLayout title={a['nav.projects']}>
-	<a href="/admin/projects/new" class="btn mb-4 inline-block">{a['common.new']}</a>
-	{projects.length === 0 ? <p>{a['common.empty']}</p> : (
-		<ul class="flex flex-col gap-2">
-			{projects.map((p) => (
-				<li class="flex gap-4 rounded border bg-white p-3">
-					<a href={`/admin/projects/${p.id}`} class="font-bold">{p.title_tr}</a>
-					<span class="opacity-60">/{p.slug}</span>
-					<span class="ml-auto text-sm">{p.is_published ? a['common.published'] : a['common.draft']}</span>
+	<div class="mb-6 flex flex-wrap gap-3">
+		<a href="/admin/projects/new" class="btn">+ {a['project.new']}</a>
+		<a href="/admin/projects/import" class="btn btn-ghost">{a['steam.title']}</a>
+		<a href="/admin/repos/" class="btn btn-ghost">{a['nav.repos']}</a>
+	</div>
+
+	<nav class="mb-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-line text-sm">
+		{FILTERS.map((f) => (
+			<a
+				href={`/admin/projects/?filter=${f}`}
+				aria-current={f === filter ? 'page' : undefined}
+				class:list={['-mb-px border-b-2 pb-3', f === filter ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink']}
+			>
+				{a[`filter.${f}`]} <span class="font-mono text-xs text-faint">{rows.filter(match[f]).length}</span>
+			</a>
+		))}
+	</nav>
+
+	{shown.length === 0 ? <p class="text-muted">{a['common.empty']}</p> : (
+		<ul class="divide-y divide-line">
+			{shown.map((r) => (
+				<li class="flex items-center gap-4 py-3">
+					<a href={r.editHref} class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-md border bg-surface">
+						{r.cover ? (
+							<img src={r.cover} alt="" class="size-full object-cover" loading="lazy" />
+						) : r.kind === 'repo' ? (
+							<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" class="text-faint" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"></path></svg>
+						) : null}
+					</a>
+					<div class="min-w-0 flex-1">
+						<a href={r.editHref} class="block truncate font-medium hover:text-accent">{r.title}</a>
+						<p class="truncate font-mono text-xs text-faint">{r.sub}</p>
+					</div>
+					<span class:list={['hidden rounded-full border px-2.5 py-0.5 text-xs sm:inline', r.live ? 'border-ok/40 text-ok' : 'border-line-strong text-muted']}>
+						{r.live ? a['common.published'] : r.kind === 'repo' ? a['repo.hidden'] : a['common.draft']}
+					</span>
+					<form method="post" class="shrink-0">
+						<input type="hidden" name={r.kind === 'repo' ? 'repo' : 'id'} value={r.key} />
+						<button
+							name="action"
+							value={r.kind === 'repo' ? (r.live ? 'hide' : 'show') : r.live ? 'unpublish' : 'publish'}
+							class="w-24 cursor-pointer rounded-md border border-line-strong px-2.5 py-1 text-xs text-muted transition-colors hover:border-ink hover:text-ink"
+						>
+							{r.kind === 'repo'
+								? r.live ? a['repo.hide'] : a['repo.show']
+								: r.live ? a['project.unpublish'] : a['project.publish']}
+						</button>
+					</form>
+					{r.liveHref ? (
+						<a href={r.liveHref} rel="noopener" class="hidden w-3 shrink-0 text-xs text-muted hover:text-ink sm:inline" title={a['common.viewOnSite']}>↗</a>
+					) : <span class="hidden w-3 shrink-0 sm:inline"></span>}
 				</li>
 			))}
 		</ul>

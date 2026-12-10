@@ -12,7 +12,7 @@ const posts = await listPosts(env.DB);
 	{posts.length === 0 ? <p>{a['common.empty']}</p> : (
 		<ul class="flex flex-col gap-2">
 			{posts.map((p) => (
-				<li class="flex gap-4 rounded border bg-white p-3">
+				<li class="flex gap-4 rounded border bg-surface p-3">
 					<a href={`/admin/posts/${p.id}`} class="font-bold">{p.title_tr ?? p.title_en}</a>
 					<span class="opacity-60">{[p.title_en && 'EN', p.title_tr && 'TR'].filter(Boolean).join(' · ')}</span>
 					<span class="ml-auto text-sm">{p.is_published ? a['common.published'] : a['common.draft']}</span>

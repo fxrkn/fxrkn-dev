@@ -22,6 +22,7 @@ export interface Project {
 	body_tr: string | null;
 	stack: string; // JSON array
 	url: string | null;
+	source_url: string | null; // set = open source (badge + "Source code" link)
 	category: ProjectCategory | null;
 	is_featured: number; // shown as "currently working on" on the home page
 	is_published: number;
@@ -30,21 +31,13 @@ export interface Project {
 
 export type ProjectInput = Omit<Project, 'id'>;
 
-// Project types. Labels live in src/i18n/ui.ts as `category.<key>`
-export const PROJECT_CATEGORIES = ['web', 'security', 'tools', 'other'] as const;
+// Work types, in display order. Labels live in src/i18n/ui.ts:
+// `category.<key>` (one item, e.g. "Tool") and `categories.<key>` (shelf/tab, e.g. "Tools")
+export const PROJECT_CATEGORIES = ['web', 'tools', 'library', 'mod', 'other'] as const;
 export type ProjectCategory = (typeof PROJECT_CATEGORIES)[number];
 
 export function isCategory(value: string | null | undefined): value is ProjectCategory {
 	return PROJECT_CATEGORIES.includes(value as ProjectCategory);
-}
-
-// Categories that have at least one published project, in PROJECT_CATEGORIES order
-export async function usedCategories(db: D1Database): Promise<ProjectCategory[]> {
-	const { results } = await db
-		.prepare('SELECT DISTINCT category FROM projects WHERE is_published = 1 AND category IS NOT NULL')
-		.all<{ category: string }>();
-	const used = new Set(results.map((r) => r.category));
-	return PROJECT_CATEGORIES.filter((c) => used.has(c));
 }
 
 export function parseStack(project: Pick<Project, 'stack'>): string[] {
@@ -68,6 +61,39 @@ export function getProject(db: D1Database, id: number) {
 	return db.prepare('SELECT * FROM projects WHERE id = ?').bind(id).first<Project>();
 }
 
+// Admin list: one-click publish / unpublish
+export async function setProjectPublished(db: D1Database, id: number, published: boolean): Promise<void> {
+	await db
+		.prepare('UPDATE projects SET is_published = ?, updated_at = ? WHERE id = ?')
+		.bind(published ? 1 : 0, now(), id)
+		.run();
+}
+
+// Admin dashboard numbers
+export async function contentCounts(db: D1Database) {
+	const row = await db
+		.prepare(
+			`SELECT
+				(SELECT COUNT(*) FROM projects WHERE is_published = 1 AND (category IS NULL OR category != 'mod')) AS projects,
+				(SELECT COUNT(*) FROM projects WHERE is_published = 1 AND category = 'mod') AS mods,
+				(SELECT COUNT(*) FROM projects WHERE is_published = 0) AS drafts,
+				(SELECT COUNT(*) FROM github_repos WHERE is_visible = 1) AS repos,
+				(SELECT COUNT(*) FROM posts) AS posts,
+				(SELECT COUNT(*) FROM media) AS media`,
+		)
+		.first<{ projects: number; mods: number; drafts: number; repos: number; posts: number; media: number }>();
+	return row!;
+}
+
+// Used by the Steam import to skip items that were already added
+export async function projectUrlExists(db: D1Database, url: string): Promise<boolean> {
+	return (await db.prepare('SELECT 1 FROM projects WHERE url = ?').bind(url).first()) !== null;
+}
+
+export async function slugExists(db: D1Database, slug: string): Promise<boolean> {
+	return (await db.prepare('SELECT 1 FROM projects WHERE slug = ?').bind(slug).first()) !== null;
+}
+
 export function getPublishedProject(db: D1Database, slug: string) {
 	return db
 		.prepare('SELECT * FROM projects WHERE slug = ? AND is_published = 1')
@@ -78,14 +104,14 @@ export function getPublishedProject(db: D1Database, slug: string) {
 export async function saveProject(db: D1Database, id: number | null, p: ProjectInput): Promise<number> {
 	const values = [
 		p.slug, p.title_en, p.title_tr, p.summary_en, p.summary_tr, p.body_en, p.body_tr,
-		p.stack, p.url, p.category, p.is_featured, p.is_published, p.sort_order,
+		p.stack, p.url, p.source_url, p.category, p.is_featured, p.is_published, p.sort_order,
 	];
 	if (id === null) {
 		const row = await db
 			.prepare(
 				`INSERT INTO projects (slug, title_en, title_tr, summary_en, summary_tr, body_en, body_tr,
-				 stack, url, category, is_featured, is_published, sort_order)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+				 stack, url, source_url, category, is_featured, is_published, sort_order)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 			)
 			.bind(...values)
 			.first<{ id: number }>();
@@ -94,7 +120,7 @@ export async function saveProject(db: D1Database, id: number | null, p: ProjectI
 	await db
 		.prepare(
 			`UPDATE projects SET slug = ?, title_en = ?, title_tr = ?, summary_en = ?, summary_tr = ?,
-			 body_en = ?, body_tr = ?, stack = ?, url = ?, category = ?, is_featured = ?, is_published = ?,
+			 body_en = ?, body_tr = ?, stack = ?, url = ?, source_url = ?, category = ?, is_featured = ?, is_published = ?,
 			 sort_order = ?, updated_at = ?
 			 WHERE id = ?`,
 		)

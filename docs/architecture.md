@@ -39,6 +39,8 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 | `/[lang]/` | Tanıtım, öne çıkan projeler |
 | `/[lang]/projects` | Projeler (GitHub + manuel) |
 | `/[lang]/projects/[slug]` | Proje detayı |
+| `/[lang]/mods` | Oyun modları vitrini |
+| `/[lang]/mods/[slug]` | Mod detayı |
 | `/admin/*` | İçerik, repo seçimi, CV linkleri |
 | `/cv/[token]` | CV PDF'i (geçerli link ise) |
 | `/404` | Bulunamadı |
@@ -75,7 +77,11 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 Kullanılan site metni anahtarları: `profile.name`, `profile.role`, `profile.bio`, `profile.location`, `profile.status`, `profile.skills` (virgülle ayrılmış).
 
 Ana sayfa: giriş (profil metinleri), öne çıkan proje (`is_featured`), projeler + görünür repolar (ilk 5), yetenekler, son yazılar (blog açıksa). Boş olan bölüm gösterilmez.
-Proje türleri: `PROJECT_CATEGORIES` (`src/lib/db/content.ts`), etiketleri `ui.ts` içinde `category.*`. `/[lang]/projects/?category=web` ile filtrelenir.
+İş türleri: `PROJECT_CATEGORIES` (`src/lib/db/content.ts`): web, tools, library, mod, other. Etiketler `ui.ts` içinde `category.*` (tekil, kartta) ve `categories.*` (çoğul, raf/sekme). GitHub repolarının türü `github_repos.category` (admin → GitHub repoları). `/[lang]/projects/?category=tools` ile filtrelenir. "mod" türündeki projeler projeler listesinde ve ana sayfada görünmez; kendi sayfaları `/[lang]/mods/` ve detayları `/[lang]/mods/[slug]` (yanlış adresten 301 ile yönlenir; ortak detay bileşeni `ProjectDetail.astro`). Proje + repo birleştirme: `src/lib/project-cards.ts`.
+
+Steam Workshop içe aktarma: admin → Projeler → "Steam Workshop'tan ekle" (`src/pages/admin/projects/import.astro`, `src/lib/steam.ts`). Anahtarsız Steam API; sadece sabit Steam adreslerine istek atılır; görsel boyutu sınırlı indirilir; projeler "mod" türünde, açıklamasız taslak olarak eklenir. Projenin görselleri proje düzenleme sayfasından da yönetilir (yükle / kapak yap / sil; görsel o projeye ait olmalı). Görsel türü her yüklemede dosyanın ilk baytlarından belirlenir (`detectImageType`).
+
+"Açık kaynak" rozeti: manuel projede `source_url` doluysa; GitHub reposunda GitHub bir lisans algıladıysa (`Repo.license`, önbellekte saklanır).
 
 ## Açık kararlar
 

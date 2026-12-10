@@ -1,0 +1,99 @@
+---
+// Steam Workshop import: paste item links, get draft "game mod" projects with their preview as cover.
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { a } from '../../../i18n/admin';
+import { projectUrlExists, saveProject, slugExists } from '../../../lib/db/content';
+import { uploadMedia } from '../../../lib/db/media';
+import { str } from '../../../lib/form';
+import {
+	MAX_IMPORT, downloadPreview, fetchGameName, fetchWorkshopItems, parseWorkshopId, workshopUrl,
+} from '../../../lib/steam';
+import { slugify } from '../../../lib/slug';
+
+const db = env.DB;
+let error = '';
+let results: { title: string; status: string; id?: number }[] = [];
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	// One link (or id) per line; duplicates and invalid lines are dropped
+	const ids = [...new Set(str(form, 'urls').split(/\s+/).map(parseWorkshopId).filter((id) => id !== null))].slice(0, MAX_IMPORT);
+
+	if (ids.length === 0) {
+		error = a['steam.invalid'];
+	} else {
+		let items: Awaited<ReturnType<typeof fetchWorkshopItems>> = [];
+		try {
+			items = await fetchWorkshopItems(ids);
+		} catch {
+			error = a['steam.failed'];
+		}
+		const found = new Set(items.map((i) => i.id));
+		results = ids.filter((id) => !error && !found.has(id)).map((id) => ({ title: workshopUrl(id), status: a['steam.failed'] }));
+
+		const gameNames = new Map<number, string | null>();
+		for (const item of items) {
+			if (await projectUrlExists(db, item.url)) {
+				results.push({ title: item.title, status: a['steam.exists'] });
+				continue;
+			}
+			if (!gameNames.has(item.appId)) gameNames.set(item.appId, await fetchGameName(item.appId));
+			const game = gameNames.get(item.appId);
+
+			let slug = slugify(item.title) || `mod-${item.id}`;
+			if (await slugExists(db, slug)) slug = `${slug}-${item.id}`;
+
+			const id = await saveProject(db, null, {
+				slug,
+				title_en: item.title,
+				title_tr: item.title,
+				summary_en: '', // no description: the details live on the Workshop page
+				summary_tr: '',
+				// No long text: the details live on the Workshop page (owner's choice)
+				body_en: null,
+				body_tr: null,
+				stack: JSON.stringify(game ? [game] : []),
+				url: item.url,
+				source_url: null,
+				category: 'mod',
+				is_featured: 0,
+				is_published: 0, // draft: reviewed before it goes live
+				sort_order: 0,
+			});
+
+			const bytes = item.previewUrl ? await downloadPreview(item.previewUrl) : null;
+			const stored = bytes
+				? await uploadMedia(db, env.MEDIA, bytes, {
+						project_id: id, post_id: null, alt_en: item.title, alt_tr: item.title, is_cover: 1, sort_order: 0,
+					})
+				: false;
+			results.push({ title: item.title, status: stored ? a['steam.added'] : a['steam.noImage'], id });
+		}
+	}
+}
+---
+
+<AdminLayout title={a['steam.title']}>
+	<a href="/admin/projects/" class="mb-4 inline-block">← {a['common.back']}</a>
+	{error && <p class="msg msg-error">{error}</p>}
+
+	{results.length > 0 && (
+		<ul class="mb-6 flex flex-col gap-2">
+			{results.map((r) => (
+				<li class="flex gap-4 rounded border bg-surface p-3">
+					{r.id ? <a href={`/admin/projects/${r.id}`} class="font-bold">{r.title}</a> : <span class="font-bold break-all">{r.title}</span>}
+					<span class="ml-auto shrink-0 text-sm">{r.status}</span>
+				</li>
+			))}
+		</ul>
+	)}
+
+	<p class="mb-4 text-sm text-muted">{a['steam.hint']}</p>
+	<form method="post" class="admin-form">
+		<label>{a['steam.urls']}
+			<textarea name="urls" rows="8" required placeholder="https://steamcommunity.com/sharedfiles/filedetails/?id=..."></textarea>
+		</label>
+		<button class="btn self-start">{a['steam.submit']}</button>
+	</form>
+</AdminLayout>

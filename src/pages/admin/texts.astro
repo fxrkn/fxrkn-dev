@@ -28,13 +28,13 @@ const saved = Astro.url.searchParams.has('saved');
 ---
 
 <AdminLayout title={a['nav.texts']}>
-	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
-	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
 	<p class="mb-4 text-sm opacity-70">{a['texts.hint']}</p>
 
 	<div class="flex flex-col gap-6">
 		{texts.map((t) => (
-			<form method="post" class="admin-form rounded border bg-white p-4">
+			<form method="post" class="admin-form rounded border bg-surface p-4">
 				<input type="hidden" name="key" value={t.key} />
 				<strong>{t.key}</strong>
 				<label>{a['field.valueEn']}<textarea name="value_en" rows="3">{t.value_en}</textarea></label>
@@ -46,7 +46,7 @@ const saved = Astro.url.searchParams.has('saved');
 			</form>
 		))}
 
-		<form method="post" class="admin-form rounded border border-dashed bg-white p-4">
+		<form method="post" class="admin-form rounded border border-dashed bg-surface p-4">
 			<strong>{a['common.new']}</strong>
 			<label>{a['field.key']}<input name="key" placeholder="home.intro" required /></label>
 			<label>{a['field.valueEn']}<textarea name="value_en" rows="3"></textarea></label>

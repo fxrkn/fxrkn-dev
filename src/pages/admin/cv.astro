@@ -46,16 +46,16 @@ const date = (t: number | null) => (t ? new Date(t * 1000).toLocaleString('tr-TR
 ---
 
 <AdminLayout title={a['nav.cv']}>
-	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
-	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
 	{newLink && (
-		<div class="msg border-green-400 bg-green-50">
+		<div class="msg msg-ok">
 			<p>{a['cv.linkCreated']}</p>
-			<input readonly value={newLink} class="mt-2 w-full rounded border bg-white p-2 font-mono text-sm" onclick="this.select()" />
+			<input readonly value={newLink} class="mt-2 w-full rounded border bg-surface p-2 font-mono text-sm" onclick="this.select()" />
 		</div>
 	)}
 
-	<section class="mb-8 rounded border bg-white p-4">
+	<section class="mb-8 rounded border bg-surface p-4">
 		<h2 class="mb-2 font-bold">{a['cv.file']}</h2>
 		<p class="mb-3 text-sm">{cvFile ? `${a['cv.filePresent']} (${date(Math.floor(cvFile.uploaded.getTime() / 1000))})` : a['cv.fileMissing']}</p>
 		<form method="post" enctype="multipart/form-data" class="admin-form">
@@ -65,7 +65,7 @@ const date = (t: number | null) => (t ? new Date(t * 1000).toLocaleString('tr-TR
 		</form>
 	</section>
 
-	<section class="mb-8 rounded border bg-white p-4">
+	<section class="mb-8 rounded border bg-surface p-4">
 		<h2 class="mb-2 font-bold">{a['cv.newLink']}</h2>
 		<form method="post" class="admin-form">
 			<input type="hidden" name="action" value="create" />
@@ -78,7 +78,7 @@ const date = (t: number | null) => (t ? new Date(t * 1000).toLocaleString('tr-TR
 	<section class="mb-8">
 		<h2 class="mb-2 font-bold">{a['cv.links']}</h2>
 		{links.length === 0 ? <p>{a['common.empty']}</p> : (
-			<table class="w-full bg-white text-left text-sm">
+			<table class="w-full bg-surface text-left text-sm">
 				<thead>
 					<tr>
 						<th class="p-2">{a['field.label']}</th><th class="p-2"></th><th class="p-2">{a['cv.expires']}</th>

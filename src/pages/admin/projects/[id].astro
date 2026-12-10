@@ -1,16 +1,22 @@
 ---
+// Edit / create a project or game mod. Sections: basics, texts (optional), links, visibility, images.
+// Images of the project are managed right here (upload, make cover, delete).
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { a } from '../../../i18n/admin';
+import { useTranslations } from '../../../i18n/ui';
 import {
 	PROJECT_CATEGORIES, deleteProject, getProject, isCategory, parseStack, saveProject,
 	type ProjectInput,
 } from '../../../lib/db/content';
-import { useTranslations } from '../../../i18n/ui';
+import {
+	ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES, deleteMedia, getMedia, mediaFor, mediaUrl, setCover, uploadMedia,
+} from '../../../lib/db/media';
+import { SLUG_PATTERN, bool, file, int, isHttpUrl, isSlug, isUniqueError, optStr, str } from '../../../lib/form';
+import { slugify } from '../../../lib/slug';
 
-// Category names as shown on the Turkish site
+// Type names as shown on the Turkish site
 const label = useTranslations('tr');
-import { SLUG_PATTERN, bool, int, isHttpUrl, isSlug, isUniqueError, optStr, str } from '../../../lib/form';
 
 const db = env.DB;
 const isNew = Astro.params.id === 'new';
@@ -20,92 +26,207 @@ if (id !== null && !Number.isInteger(id)) return Astro.rewrite('/404');
 const project = id === null ? null : await getProject(db, id);
 if (id !== null && !project) return Astro.rewrite('/404');
 
+const here = `/admin/projects/${id}`;
 let error = '';
 let values: ProjectInput | null = project;
 
 if (Astro.request.method === 'POST') {
 	const form = await Astro.request.formData();
+	const action = str(form, 'action');
 
-	if (form.get('action') === 'delete' && id !== null) {
+	if (action === 'delete' && id !== null) {
 		await deleteProject(db, id);
 		return Astro.redirect('/admin/projects/');
 	}
 
-	const category = optStr(form, 'category');
-	values = {
-		slug: str(form, 'slug'),
-		title_en: str(form, 'title_en'),
-		title_tr: str(form, 'title_tr'),
-		summary_en: str(form, 'summary_en'),
-		summary_tr: str(form, 'summary_tr'),
-		body_en: optStr(form, 'body_en'),
-		body_tr: optStr(form, 'body_tr'),
-		stack: JSON.stringify(str(form, 'stack').split(',').map((s) => s.trim()).filter(Boolean)),
-		url: optStr(form, 'url'),
-		category: isCategory(category) ? category : null, // only known keys are stored
-		is_featured: bool(form, 'is_featured'),
-		is_published: bool(form, 'is_published'),
-		sort_order: int(form, 'sort_order'),
-	};
-
-	if (!values.title_en || !values.title_tr || !values.summary_en || !values.summary_tr) {
-		error = a['common.required'];
-	} else if (!isSlug(values.slug)) {
-		error = a['common.slugInvalid'];
-	} else if (values.url && !isHttpUrl(values.url)) {
-		error = a['common.urlInvalid'];
+	// ----- Images (only for an existing project; a media id must belong to THIS project) -----
+	if (id !== null && action.startsWith('media-')) {
+		if (action === 'media-upload') {
+			const upload = file(form, 'file');
+			const ok =
+				upload && upload.size <= MAX_IMAGE_BYTES &&
+				(await uploadMedia(db, env.MEDIA, new Uint8Array(await upload.arrayBuffer()), {
+					project_id: id, post_id: null,
+					alt_en: project!.title_en, alt_tr: project!.title_tr,
+					is_cover: bool(form, 'is_cover'), sort_order: 0,
+				}));
+			if (ok) return Astro.redirect(`${here}?saved=1#images`);
+			error = a['media.typeInvalid'];
+		} else {
+			const media = await getMedia(db, int(form, 'media_id'));
+			if (media?.project_id === id) {
+				if (action === 'media-cover') await setCover(db, media.id);
+				if (action === 'media-delete') await deleteMedia(db, env.MEDIA, media.id);
+			}
+			return Astro.redirect(`${here}?saved=1#images`);
+		}
 	} else {
-		try {
-			const savedId = await saveProject(db, id, values);
-			return Astro.redirect(`/admin/projects/${savedId}?saved=1`);
-		} catch (err) {
-			if (!isUniqueError(err)) throw err;
-			error = a['common.slugTaken'];
+		// ----- Project fields -----
+		const category = optStr(form, 'category');
+		const titleEn = str(form, 'title_en');
+		const titleTr = str(form, 'title_tr');
+		values = {
+			// A missing title in one language uses the other one
+			title_en: titleEn || titleTr,
+			title_tr: titleTr || titleEn,
+			// Empty slug: made from the title
+			slug: str(form, 'slug') || slugify(titleEn || titleTr),
+			// Texts are optional (game mods have none: the details are on the Workshop page)
+			summary_en: str(form, 'summary_en'),
+			summary_tr: str(form, 'summary_tr'),
+			body_en: optStr(form, 'body_en'),
+			body_tr: optStr(form, 'body_tr'),
+			stack: JSON.stringify(str(form, 'stack').split(',').map((s) => s.trim()).filter(Boolean)),
+			url: optStr(form, 'url'),
+			source_url: optStr(form, 'source_url'),
+			category: isCategory(category) ? category : null, // only known keys are stored
+			is_featured: bool(form, 'is_featured'),
+			is_published: bool(form, 'is_published'),
+			sort_order: int(form, 'sort_order'),
+		};
+
+		if (!values.title_en) {
+			error = a['common.required'];
+		} else if (!isSlug(values.slug)) {
+			error = a['common.slugInvalid'];
+		} else if ((values.url && !isHttpUrl(values.url)) || (values.source_url && !isHttpUrl(values.source_url))) {
+			error = a['common.urlInvalid'];
+		} else {
+			try {
+				const savedId = await saveProject(db, id, values);
+				return Astro.redirect(`/admin/projects/${savedId}?saved=1`);
+			} catch (err) {
+				if (!isUniqueError(err)) throw err;
+				error = a['common.slugTaken'];
+			}
 		}
 	}
 }
 
 const saved = Astro.url.searchParams.has('saved');
 const v = values;
+const images = id === null ? [] : await mediaFor(db, 'project', id);
+const hasTexts = !!(v?.summary_en || v?.summary_tr || v?.body_en || v?.body_tr);
+const isMod = v?.category === 'mod';
+const publicUrl = project?.is_published ? `/tr/${project.category === 'mod' ? 'mods' : 'projects'}/${project.slug}/` : null;
 ---
 
 <AdminLayout title={isNew ? `${a['nav.projects']}: ${a['common.new']}` : (project?.title_tr ?? '')}>
-	<a href="/admin/projects/" class="mb-4 inline-block">← {a['common.back']}</a>
-	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
-	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	<div class="mb-6 flex flex-wrap items-center gap-4 text-sm">
+		<a href="/admin/projects/" class="text-muted hover:text-ink">← {a['nav.projects']}</a>
+		{project && (
+			<span class:list={['rounded-full border px-2.5 py-0.5 text-xs', project.is_published ? 'border-ok/40 text-ok' : 'border-line-strong text-muted']}>
+				{project.is_published ? a['common.published'] : a['common.draft']}
+			</span>
+		)}
+		{publicUrl && <a href={publicUrl} class="link ml-auto">{a['common.viewOnSite']} ↗</a>}
+	</div>
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
 
-	<form method="post" class="admin-form">
-		<label>{a['field.slug']}<input name="slug" value={v?.slug} pattern={SLUG_PATTERN} required /></label>
-		<label>{a['field.titleEn']}<input name="title_en" value={v?.title_en} required /></label>
-		<label>{a['field.titleTr']}<input name="title_tr" value={v?.title_tr} required /></label>
-		<label>{a['field.summaryEn']}<textarea name="summary_en" rows="2" required>{v?.summary_en}</textarea></label>
-		<label>{a['field.summaryTr']}<textarea name="summary_tr" rows="2" required>{v?.summary_tr}</textarea></label>
-		<label>{a['field.bodyEn']}<textarea name="body_en" rows="8">{v?.body_en}</textarea></label>
-		<label>{a['field.bodyTr']}<textarea name="body_tr" rows="8">{v?.body_tr}</textarea></label>
-		<label>{a['field.stack']}<input name="stack" value={v ? parseStack(v).join(', ') : ''} /></label>
-		<label>{a['field.url']}<input name="url" type="url" value={v?.url ?? ''} /></label>
-		<label>{a['field.category']}
-			<select name="category">
-				<option value="">—</option>
-				{PROJECT_CATEGORIES.map((c) => (
-					<option value={c} selected={v?.category === c}>{label(`category.${c}`)}</option>
-				))}
-			</select>
-		</label>
-		<label>{a['field.sortOrder']}<input name="sort_order" type="number" value={v?.sort_order ?? 0} /></label>
-		<label class="flex-row! items-center">
-			<input name="is_featured" type="checkbox" checked={!!v?.is_featured} /> {a['field.featured']}
-		</label>
-		<label class="flex-row! items-center">
-			<input name="is_published" type="checkbox" checked={!!v?.is_published} /> {a['field.published']}
-		</label>
-		<button class="btn self-start">{a['common.save']}</button>
+	<form method="post" class="admin-form gap-8!">
+		<fieldset class="admin-section">
+			<legend>{a['section.basics']}</legend>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label>{a['field.titleTr']}<input name="title_tr" value={v?.title_tr} /></label>
+				<label>{a['field.titleEn']}<input name="title_en" value={v?.title_en} /></label>
+			</div>
+			<p class="hint">{a['hint.title']}</p>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label>{a['field.category']}
+					<select name="category">
+						<option value="">—</option>
+						{PROJECT_CATEGORIES.map((c) => <option value={c} selected={v?.category === c}>{label(`category.${c}`)}</option>)}
+					</select>
+				</label>
+				<label>{a['field.stack']}<input name="stack" value={v ? parseStack(v).join(', ') : ''} /></label>
+			</div>
+			<label>{a['field.slug']}<input name="slug" value={v?.slug} pattern={SLUG_PATTERN} placeholder={a['hint.slug']} /></label>
+		</fieldset>
+
+		<fieldset class="admin-section">
+			<legend>{a['section.visibility']}</legend>
+			<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+				<label class="flex-row! items-center gap-2 text-ink!">
+					<input name="is_published" type="checkbox" checked={!!v?.is_published} /> {a['field.published']}
+				</label>
+				<label class="flex-row! items-center gap-2 text-ink!">
+					<input name="is_featured" type="checkbox" checked={!!v?.is_featured} /> {a['field.featuredShort']}
+				</label>
+				<label class="flex-row! items-center gap-2">
+					{a['field.sortOrder']} <input name="sort_order" type="number" value={v?.sort_order ?? 0} class="w-20" />
+				</label>
+			</div>
+			<p class="hint">{a['hint.sortOrder']}</p>
+		</fieldset>
+
+		<fieldset class="admin-section">
+			<legend>{a['section.links']}</legend>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label>{a['field.url']}<input name="url" type="url" value={v?.url ?? ''} placeholder="https://" /></label>
+				<label>{a['field.sourceUrlShort']}<input name="source_url" type="url" value={v?.source_url ?? ''} placeholder="https://github.com/..." /></label>
+			</div>
+			<p class="hint">{a['hint.links']}</p>
+		</fieldset>
+
+		<!-- Texts are optional; closed by default when empty (e.g. game mods) -->
+		<details class="admin-section" open={hasTexts || (isNew && !isMod)}>
+			<summary>{a['section.texts']}</summary>
+			<div class="mt-4 grid gap-4 sm:grid-cols-2">
+				<label>{a['field.summaryTr']}<textarea name="summary_tr" rows="2">{v?.summary_tr}</textarea></label>
+				<label>{a['field.summaryEn']}<textarea name="summary_en" rows="2">{v?.summary_en}</textarea></label>
+				<label>{a['field.bodyTr']}<textarea name="body_tr" rows="8">{v?.body_tr}</textarea></label>
+				<label>{a['field.bodyEn']}<textarea name="body_en" rows="8">{v?.body_en}</textarea></label>
+			</div>
+		</details>
+
+		<div class="sticky bottom-0 -mx-6 flex items-center gap-3 border-t border-line bg-page/90 px-6 py-3 backdrop-blur-md">
+			<button class="btn">{a['common.save']}</button>
+		</div>
 	</form>
 
 	{!isNew && (
-		<form method="post" class="mt-8" onsubmit={`return confirm('${a['common.confirmDelete']}')`}>
+		<section id="images" class="admin-section mt-10">
+			<h2 class="legend">{a['section.images']}</h2>
+			<p class="hint">{a['hint.images']}</p>
+			{images.length > 0 && (
+				<ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+					{images.map((m) => (
+						<li class:list={['overflow-hidden rounded-lg border bg-surface', m.is_cover && 'border-accent!']}>
+							<img src={mediaUrl(m)} alt={m.alt_tr} class="aspect-square w-full object-cover" loading="lazy" />
+							<form method="post" class="flex items-center gap-2 p-2 text-xs">
+								<input type="hidden" name="media_id" value={m.id} />
+								{m.is_cover ? (
+									<span class="font-mono text-accent">{a['media.isCover']}</span>
+								) : (
+									<button name="action" value="media-cover" class="cursor-pointer text-muted hover:text-ink">{a['media.makeCover']}</button>
+								)}
+								<button
+									name="action"
+									value="media-delete"
+									class="ml-auto cursor-pointer text-red-600 hover:underline dark:text-red-400"
+									onclick={`return confirm('${a['common.confirmDelete']}')`}
+								>{a['common.delete']}</button>
+							</form>
+						</li>
+					))}
+				</ul>
+			)}
+			<form method="post" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-center gap-3">
+				<input type="hidden" name="action" value="media-upload" />
+				<input type="file" name="file" accept={Object.keys(ALLOWED_IMAGE_TYPES).join(',')} required class="min-w-0 flex-1" />
+				<label class="flex items-center gap-2 text-sm text-muted">
+					<input type="checkbox" name="is_cover" checked={images.length === 0} /> {a['media.asCover']}
+				</label>
+				<button class="btn">{a['media.upload']}</button>
+			</form>
+		</section>
+	)}
+
+	{!isNew && (
+		<form method="post" class="mt-12 border-t border-line pt-6" onsubmit={`return confirm('${a['common.confirmDelete']}')`}>
 			<input type="hidden" name="action" value="delete" />
-			<button class="btn-danger">{a['common.delete']}</button>
+			<button class="btn-danger">{a['project.delete']}</button>
 		</form>
 	)}
 </AdminLayout>

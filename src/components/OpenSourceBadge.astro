@@ -1,0 +1,13 @@
+---
+// Small "Open source" badge. Green (--ok) on purpose: orange stays reserved for the name cursor.
+interface Props {
+	label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<span class="inline-flex h-5 shrink-0 items-center gap-1 rounded border border-ok/35 px-1.5 font-mono text-[11px] leading-none text-ok">
+	<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></svg>
+	{label}
+</span>

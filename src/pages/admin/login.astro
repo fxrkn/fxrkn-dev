@@ -45,7 +45,7 @@ if (Astro.request.method === 'POST') {
 ---
 
 <AdminLayout title={a['login.title']}>
-	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
 	<form method="post" class="admin-form max-w-sm">
 		<label>{a['login.username']}<input name="username" autocomplete="username" required /></label>
 		<label>

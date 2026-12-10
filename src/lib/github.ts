@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { github } from '../config/github';
+import { isCategory, type ProjectCategory } from './db/content';
 
 export interface Repo {
 	name: string;
@@ -7,13 +8,20 @@ export interface Repo {
 	html_url: string;
 	language: string | null;
 	stargazers_count: number;
+	// License detected by GitHub (SPDX id, e.g. "MIT"), null = none. Public without a license is NOT open source:
+	// all rights stay with the author. Older cache entries lack this field (undefined) until the next refresh.
+	license?: string | null;
 }
 
 export interface RepoSetting {
 	name: string;
 	is_visible: number;
 	sort_order: number;
+	category: ProjectCategory | null; // work type, chosen in the admin panel
 }
+
+// A visible repo together with its admin settings
+export type VisibleRepo = Repo & Pick<RepoSetting, 'category' | 'sort_order'>;
 
 const CACHE_TTL = 60 * 60; // 1 hour
 const now = () => Math.floor(Date.now() / 1000);
@@ -35,10 +43,10 @@ async function fetchFromGitHub(): Promise<Repo[] | null> {
 			console.warn(`GitHub API error: ${res.status}`);
 			return null;
 		}
-		const all: Repo[] = await res.json();
+		const all: (Omit<Repo, 'license'> & { license: { spdx_id: string } | null })[] = await res.json();
 		// Keep only the fields we use
-		return all.map(({ name, description, html_url, language, stargazers_count }) => ({
-			name, description, html_url, language, stargazers_count,
+		return all.map(({ name, description, html_url, language, stargazers_count, license }) => ({
+			name, description, html_url, language, stargazers_count, license: license?.spdx_id ?? null,
 		}));
 	} catch (err) {
 		console.warn('GitHub fetch failed', err);
@@ -71,17 +79,29 @@ export async function getAllRepos(db: D1Database, forceRefresh = false): Promise
 
 export async function getRepoSettings(db: D1Database): Promise<RepoSetting[]> {
 	const { results } = await db.prepare('SELECT * FROM github_repos').all<RepoSetting>();
-	return results;
+	// Unknown/old values (e.g. a removed type) count as "no type"
+	return results.map((s) => ({ ...s, category: isCategory(s.category) ? s.category : null }));
 }
 
-// Repos chosen in the admin panel, in the chosen order
-export async function getVisibleRepos(db: D1Database): Promise<Repo[]> {
-	const settings = (await getRepoSettings(db)).filter((s) => s.is_visible);
-	if (settings.length === 0) return [];
-	const order = new Map(settings.map((s) => [s.name, s.sort_order]));
+// Repos chosen in the admin panel, in the chosen order, with their type
+export async function getVisibleRepos(db: D1Database): Promise<VisibleRepo[]> {
+	const settings = new Map((await getRepoSettings(db)).filter((s) => s.is_visible).map((s) => [s.name, s]));
+	if (settings.size === 0) return [];
 	return (await getAllRepos(db))
-		.filter((r) => order.has(r.name))
-		.sort((a, b) => order.get(a.name)! - order.get(b.name)!);
+		.filter((r) => settings.has(r.name))
+		.map((r) => ({ ...r, category: settings.get(r.name)!.category, sort_order: settings.get(r.name)!.sort_order }))
+		.sort((a, b) => a.sort_order - b.sort_order);
+}
+
+// Admin project list: show / hide one repo on the site (keeps its type and order)
+export async function setRepoVisible(db: D1Database, name: string, visible: boolean): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO github_repos (name, is_visible, sort_order) VALUES (?, ?, 0)
+			 ON CONFLICT(name) DO UPDATE SET is_visible = excluded.is_visible`,
+		)
+		.bind(name, visible ? 1 : 0)
+		.run();
 }
 
 export async function saveRepoSettings(db: D1Database, settings: RepoSetting[]): Promise<void> {
@@ -89,8 +109,8 @@ export async function saveRepoSettings(db: D1Database, settings: RepoSetting[]):
 		db.prepare('DELETE FROM github_repos'),
 		...settings.map((s) =>
 			db
-				.prepare('INSERT INTO github_repos (name, is_visible, sort_order) VALUES (?, ?, ?)')
-				.bind(s.name, s.is_visible, s.sort_order),
+				.prepare('INSERT INTO github_repos (name, is_visible, sort_order, category) VALUES (?, ?, ?, ?)')
+				.bind(s.name, s.is_visible, s.sort_order, s.category),
 		),
 	]);
 }

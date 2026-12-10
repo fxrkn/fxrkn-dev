@@ -26,6 +26,7 @@ const pathWithoutLang = path.replace(/^\/(en|tr)(?=\/|$)/, '');
 
 const nav = [
 	{ href: `/${lang}/projects/`, label: t('nav.projects'), active: path.startsWith(`/${lang}/projects`) },
+	{ href: `/${lang}/mods/`, label: t('nav.mods'), active: path.startsWith(`/${lang}/mods`) },
 	...(site.blogEnabled
 		? [{ href: `/${lang}/blog/`, label: t('nav.blog'), active: path.startsWith(`/${lang}/blog`) }]
 		: []),

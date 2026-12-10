@@ -1,14 +1,22 @@
 ---
-// Cover picture in a list row (projects, posts): full width on phones, fixed 16:10 box on the left from sm up.
+// Cover picture in a list row (projects, posts, mods).
+// Default: 16:10, full width on phones, fixed box on the left from sm up.
+// square: small square thumbnail that stays on the left on phones too (game mod previews are square).
 interface Props {
 	src: string;
 	alt: string;
+	square?: boolean;
 }
 
-const { src, alt } = Astro.props;
+const { src, alt, square } = Astro.props;
 ---
 
-<div class="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-md border border-line bg-surface sm:w-48">
+<div
+	class:list={[
+		'shrink-0 overflow-hidden rounded-md border border-line bg-surface',
+		square ? 'aspect-square w-20 sm:w-24' : 'aspect-[16/10] w-full sm:w-48',
+	]}
+>
 	<img
 		src={src}
 		alt={alt}

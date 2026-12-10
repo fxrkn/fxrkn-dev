@@ -170,8 +170,24 @@
 		mask-image: none;
 	}
 
+	/*
+	  Home mods carousel: cross-fade. The leaving slide fades out while the new one fades in;
+	  visibility switches only after the fade, so hidden slides can't be focused.
+	*/
+	.carousel-slide {
+		opacity: 0;
+		visibility: hidden;
+		transition: opacity 0.8s ease, visibility 0s linear 0.8s;
+	}
+	.carousel-slide[data-active] {
+		opacity: 1;
+		visibility: visible;
+		transition: opacity 0.8s ease, visibility 0s;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.type-cursor { animation: none; }
+		.carousel-slide, .carousel-slide[data-active] { transition: none; }
 		.nudge, .link, .btn { transition: none; }
 		.group:hover .nudge { translate: none; }
 	}

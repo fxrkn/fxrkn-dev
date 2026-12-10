@@ -28,7 +28,23 @@ export const ALLOWED_IMAGE_TYPES: Record<string, string> = {
 	'image/gif': 'gif',
 	'image/avif': 'avif',
 };
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB (animated GIFs get big)
+
+/*
+  The real type, read from the file's first bytes ("magic numbers").
+  File names and the browser's declared type can lie: a Steam preview is often a GIF named .jpg.
+  Returns null for anything that is not one of the allowed images (SVG, HTML, ...).
+*/
+export function detectImageType(bytes: Uint8Array): keyof typeof ALLOWED_IMAGE_TYPES | null {
+	const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+	if (bytes.length < 12) return null;
+	if (bytes[0] === 0x89 && ascii(1, 4) === 'PNG') return 'image/png';
+	if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+	if (ascii(0, 4) === 'GIF8') return 'image/gif';
+	if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+	if (ascii(4, 8) === 'ftyp' && ['avif', 'avis'].includes(ascii(8, 12))) return 'image/avif';
+	return null;
+}
 
 export const mediaUrl = (m: Pick<Media, 'r2_key'>) => `/media/${m.r2_key}`;
 
@@ -90,20 +106,25 @@ function clearOtherCovers(db: D1Database, data: MediaData, exceptId: number): D1
 	];
 }
 
-// The R2 key is generated here (random UUID), never taken from the uploaded file name
-export async function uploadMedia(db: D1Database, bucket: R2Bucket, file: File, data: MediaData): Promise<void> {
-	const ext = ALLOWED_IMAGE_TYPES[file.type];
-	const key = `${crypto.randomUUID()}.${ext}`;
-	await bucket.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+/*
+  Stores an image. Type and extension come from the bytes (detectImageType), never from the
+  file name or declared type. The R2 key is a random UUID. Returns false if the bytes are not an allowed image.
+*/
+export async function uploadMedia(db: D1Database, bucket: R2Bucket, bytes: Uint8Array, data: MediaData): Promise<boolean> {
+	const type = detectImageType(bytes);
+	if (!type || bytes.length > MAX_IMAGE_BYTES) return false;
+	const key = `${crypto.randomUUID()}.${ALLOWED_IMAGE_TYPES[type]}`;
+	await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
 	const row = await db
 		.prepare(
 			`INSERT INTO media (r2_key, project_id, post_id, alt_en, alt_tr, content_type, is_cover, sort_order)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		)
-		.bind(key, data.project_id, data.post_id, data.alt_en, data.alt_tr, file.type, data.is_cover, data.sort_order)
+		.bind(key, data.project_id, data.post_id, data.alt_en, data.alt_tr, type, data.is_cover, data.sort_order)
 		.first<{ id: number }>();
 	const clear = clearOtherCovers(db, data, row!.id);
 	if (clear.length) await db.batch(clear);
+	return true;
 }
 
 export async function updateMedia(db: D1Database, id: number, data: MediaData): Promise<void> {
@@ -116,6 +137,16 @@ export async function updateMedia(db: D1Database, id: number, data: MediaData): 
 			.bind(data.project_id, data.post_id, data.alt_en, data.alt_tr, data.is_cover, data.sort_order, id),
 		...clearOtherCovers(db, data, id),
 	]);
+}
+
+// Makes one image the cover of its project/post (and clears the others)
+export async function setCover(db: D1Database, id: number): Promise<void> {
+	const m = await db.prepare('SELECT * FROM media WHERE id = ?').bind(id).first<Media>();
+	if (m) await updateMedia(db, id, { ...m, is_cover: 1 });
+}
+
+export async function getMedia(db: D1Database, id: number) {
+	return db.prepare('SELECT * FROM media WHERE id = ?').bind(id).first<Media>();
 }
 
 export async function deleteMedia(db: D1Database, bucket: R2Bucket, id: number): Promise<void> {

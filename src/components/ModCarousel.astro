@@ -1,0 +1,111 @@
+---
+/*
+  Home page mods showcase: one mod at a time, cross-fading to the next every few seconds.
+  - All slides sit in the same grid cell, so the box keeps the height of the tallest one (no jumping).
+  - Inactive slides are visibility:hidden (not focusable, not read out).
+  - Pictures load just before their slide is shown (current + next), not all at once.
+  - Stops while hovered or focused, has a pause button, and doesn't switch in a background tab.
+  - With "reduce motion" it never switches by itself (the dots still work) and doesn't fade.
+  - Without JavaScript the first mod is shown.
+*/
+import ModCard from './ModCard.astro';
+import type { CardData } from '../lib/project-cards';
+
+interface Props {
+	mods: CardData[];
+	labels: { pause: string; play: string; show: string };
+	interval?: number; // ms
+}
+
+const { mods, labels, interval = 6000 } = Astro.props;
+---
+
+<div data-carousel data-interval={interval} data-pause={labels.pause} data-play={labels.play}>
+	<div class="grid">
+		{mods.map((mod, i) => (
+			<div class="carousel-slide col-start-1 row-start-1" data-slide data-active={i === 0 ? '' : undefined}>
+				<ModCard {...mod} deferImage={i > 0} />
+			</div>
+		))}
+	</div>
+
+	{mods.length > 1 && (
+		<div class="mt-3 flex items-center gap-3">
+			<div class="-ml-2 flex flex-wrap items-center">
+				{mods.map((mod, i) => (
+					<button
+						type="button"
+						class="group/dot grid h-6 w-7 cursor-pointer place-items-center"
+						aria-label={`${labels.show}: ${mod.title}`}
+						aria-current={i === 0 ? 'true' : undefined}
+						data-dot={i}
+					>
+						<span class="block h-1.5 w-1.5 rounded-full bg-line-strong transition-all duration-500 group-hover/dot:bg-faint group-aria-[current=true]/dot:w-4 group-aria-[current=true]/dot:bg-ink"></span>
+					</button>
+				))}
+			</div>
+			<button type="button" class="ml-auto hidden cursor-pointer font-mono text-xs text-faint transition-colors hover:text-ink" data-toggle>
+				{labels.pause}
+			</button>
+		</div>
+	)}
+</div>
+
+<script>
+	for (const root of document.querySelectorAll<HTMLElement>('[data-carousel]')) {
+		const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')];
+		const dots = [...root.querySelectorAll<HTMLButtonElement>('[data-dot]')];
+		const toggle = root.querySelector<HTMLButtonElement>('[data-toggle]');
+		if (slides.length < 2) continue;
+
+		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		let current = 0;
+		let paused = reduced;
+		let held = false;
+		let timer: number | undefined;
+
+		// Start downloading a slide's picture (once)
+		const load = (i: number) => {
+			const img = slides[i % slides.length].querySelector<HTMLImageElement>('img[data-src]');
+			if (img) (img.src = img.dataset.src!), img.removeAttribute('data-src');
+		};
+
+		const show = (i: number) => {
+			current = (i + slides.length) % slides.length;
+			load(current);
+			load(current + 1); // the next one is ready before its turn
+			slides.forEach((s, n) => s.toggleAttribute('data-active', n === current));
+			dots.forEach((d, n) => (n === current ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+		};
+		const schedule = () => {
+			clearTimeout(timer);
+			if (!paused && !held && !document.hidden) {
+				timer = window.setTimeout(() => (show(current + 1), schedule()), Number(root.dataset.interval));
+			}
+		};
+
+		dots.forEach((d, n) => d.addEventListener('click', () => (show(n), schedule())));
+
+		if (toggle && !reduced) {
+			toggle.classList.remove('hidden');
+			toggle.addEventListener('click', () => {
+				paused = !paused;
+				toggle.textContent = paused ? root.dataset.play! : root.dataset.pause!;
+				schedule();
+			});
+		}
+
+		// Hold while the visitor is looking at or using it
+		const hold = (on: boolean) => ((held = on), schedule());
+		root.addEventListener('mouseenter', () => hold(true));
+		root.addEventListener('mouseleave', () => hold(false));
+		root.addEventListener('focusin', () => hold(true));
+		root.addEventListener('focusout', (e) => {
+			if (!root.contains(e.relatedTarget as Node)) hold(false);
+		});
+		document.addEventListener('visibilitychange', schedule);
+
+		load(1);
+		schedule();
+	}
+</script>
