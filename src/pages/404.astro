@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { defaultLang, useTranslations } from '../i18n/ui';
+
+const t = useTranslations(defaultLang);
+---
+
+<Layout title={t('notFound.title')} lang={defaultLang}>
+	<section class="py-12">
+		<p class="font-mono text-sm text-accent">404</p>
+		<h1 class="mt-3 text-4xl font-semibold tracking-tight">{t('notFound.title')}</h1>
+		<p class="mt-4 max-w-xl text-[17px] text-muted">{t('notFound.body')}</p>
+		<a href={`/${defaultLang}/`} class="btn mt-9">{t('notFound.back')}</a>
+	</section>
+</Layout>

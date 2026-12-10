@@ -1,0 +1,23 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { a } from '../../../i18n/admin';
+import { listProjects } from '../../../lib/db/content';
+
+const projects = await listProjects(env.DB, false);
+---
+
+<AdminLayout title={a['nav.projects']}>
+	<a href="/admin/projects/new" class="btn mb-4 inline-block">{a['common.new']}</a>
+	{projects.length === 0 ? <p>{a['common.empty']}</p> : (
+		<ul class="flex flex-col gap-2">
+			{projects.map((p) => (
+				<li class="flex gap-4 rounded border bg-white p-3">
+					<a href={`/admin/projects/${p.id}`} class="font-bold">{p.title_tr}</a>
+					<span class="opacity-60">/{p.slug}</span>
+					<span class="ml-auto text-sm">{p.is_published ? a['common.published'] : a['common.draft']}</span>
+				</li>
+			))}
+		</ul>
+	)}
+</AdminLayout>

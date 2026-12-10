@@ -1,0 +1,33 @@
+---
+// One project in a list: cover (if any), title, summary, stack line; label (category / GitHub) on the right.
+// The whole row is a link. No placeholder when there is no cover.
+import Cover from './Cover.astro';
+import type { CardData } from '../lib/project-cards';
+
+type Props = CardData;
+
+const { href, title, summary, label, meta, image, external } = Astro.props;
+---
+
+<li class="border-b border-line">
+	<a
+		href={href}
+		rel={external ? 'noopener' : undefined}
+		class="group -mx-3 flex flex-col gap-4 rounded-lg px-3 py-5 transition-colors hover:bg-surface sm:flex-row sm:gap-6"
+	>
+		{image && <Cover {...image} />}
+		<div class="min-w-0 flex-1">
+			<div class="flex items-baseline gap-4">
+				<h3 class="min-w-0 text-[17px] font-medium tracking-tight break-words transition-colors group-hover:text-accent">
+					{title}
+					<svg class="nudge ml-2 inline-block align-[-1px] text-faint" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						{external ? <path d="M7 17L17 7M8 7h9v9"></path> : <path d="M5 12h14M13 6l6 6-6 6"></path>}
+					</svg>
+				</h3>
+				{label && <span class="eyebrow ml-auto shrink-0">{label}</span>}
+			</div>
+			{summary && <p class="mt-1.5 line-clamp-2 max-w-2xl text-muted">{summary}</p>}
+			{meta && <p class="mt-2.5 font-mono text-xs text-faint">{meta}</p>}
+		</div>
+	</a>
+</li>

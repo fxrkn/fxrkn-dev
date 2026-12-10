@@ -1,0 +1,57 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { a } from '../../i18n/admin';
+import { DUMMY_HASH, verifyPassword } from '../../lib/auth/password';
+import { clearFailures, clientIp, isBlocked, recordFailure } from '../../lib/auth/rate-limit';
+import { SESSION_COOKIE, createSession, setSessionCookie, validateSession } from '../../lib/auth/session';
+import { str } from '../../lib/form';
+
+const db = env.DB;
+
+// Already logged in -> dashboard
+const existing = Astro.cookies.get(SESSION_COOKIE)?.value;
+if (existing && (await validateSession(db, existing))) return Astro.redirect('/admin/');
+
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const ip = clientIp(Astro.request, Astro.clientAddress);
+
+	if (await isBlocked(db, ip)) {
+		error = a['login.blocked'];
+		Astro.response.status = 429;
+	} else {
+		const form = await Astro.request.formData();
+		const user = await db
+			.prepare('SELECT id, password_hash FROM admins WHERE username = ?')
+			.bind(str(form, 'username'))
+			.first<{ id: number; password_hash: string }>();
+
+		// Always run one hash check, even for unknown users (same timing either way)
+		const ok = await verifyPassword(str(form, 'password'), user?.password_hash ?? DUMMY_HASH);
+
+		if (user && ok) {
+			await clearFailures(db, ip);
+			setSessionCookie(Astro.cookies, await createSession(db, user.id));
+			return Astro.redirect('/admin/');
+		}
+		await recordFailure(db, ip);
+		// Same message for wrong username and wrong password (no user enumeration)
+		error = a['login.invalid'];
+		Astro.response.status = 401;
+	}
+}
+---
+
+<AdminLayout title={a['login.title']}>
+	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	<form method="post" class="admin-form max-w-sm">
+		<label>{a['login.username']}<input name="username" autocomplete="username" required /></label>
+		<label>
+			{a['login.password']}
+			<input name="password" type="password" autocomplete="current-password" required />
+		</label>
+		<button class="btn">{a['login.submit']}</button>
+	</form>
+</AdminLayout>

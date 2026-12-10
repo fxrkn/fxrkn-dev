@@ -1,0 +1,21 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { a } from '../../i18n/admin';
+
+const sections = [
+	['/admin/projects/', a['nav.projects']],
+	['/admin/posts/', a['nav.posts']],
+	['/admin/texts/', a['nav.texts']],
+	['/admin/repos/', a['nav.repos']],
+	['/admin/media/', a['nav.media']],
+	['/admin/cv/', a['nav.cv']],
+];
+---
+
+<AdminLayout title={a['nav.dashboard']}>
+	<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+		{sections.map(([href, label]) => (
+			<li><a href={href} class="block rounded border bg-white p-4">{label}</a></li>
+		))}
+	</ul>
+</AdminLayout>

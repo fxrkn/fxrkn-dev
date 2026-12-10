@@ -1,0 +1,19 @@
+---
+// Cover picture in a list row (projects, posts): full width on phones, fixed 16:10 box on the left from sm up.
+interface Props {
+	src: string;
+	alt: string;
+}
+
+const { src, alt } = Astro.props;
+---
+
+<div class="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-md border border-line bg-surface sm:w-48">
+	<img
+		src={src}
+		alt={alt}
+		loading="lazy"
+		decoding="async"
+		class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+	/>
+</div>

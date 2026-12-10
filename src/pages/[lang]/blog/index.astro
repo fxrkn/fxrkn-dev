@@ -1,0 +1,40 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import Cover from '../../../components/Cover.astro';
+import { site } from '../../../config/site';
+import { formatDate, isLang, useTranslations } from '../../../i18n/ui';
+import { listPublishedPosts, localized } from '../../../lib/db/content';
+import { coverImages, mediaUrl } from '../../../lib/db/media';
+
+const { lang } = Astro.params;
+if (!isLang(lang) || !site.blogEnabled) return Astro.rewrite('/404');
+const t = useTranslations(lang);
+
+const [posts, covers] = await Promise.all([listPublishedPosts(env.DB, lang), coverImages(env.DB, 'post')]);
+---
+
+<Layout title={t('blog.title')} lang={lang}>
+	<h1 class="text-4xl font-semibold tracking-tight">{t('blog.title')}</h1>
+
+	{posts.length === 0 ? <p class="mt-8 text-muted">{t('blog.empty')}</p> : (
+		<ul class="mt-12 border-t border-line">
+			{posts.map((p) => {
+				const cover = covers.get(p.id);
+				const summary = localized(p, 'summary', lang);
+				return (
+					<li class="border-b border-line">
+						<a href={`/${lang}/blog/${p.slug}/`} class="group -mx-3 flex flex-col gap-4 rounded-lg px-3 py-6 transition-colors hover:bg-surface sm:flex-row sm:gap-6">
+							{cover && <Cover src={mediaUrl(cover)} alt={localized(cover, 'alt', lang) ?? ''} />}
+							<span class="min-w-0">
+								{p.published_at && <span class="block font-mono text-xs text-faint">{formatDate(p.published_at, lang)}</span>}
+								<span class="mt-1.5 block text-[17px] font-medium tracking-tight transition-colors group-hover:text-accent">{localized(p, 'title', lang)}</span>
+								{summary && <span class="mt-1.5 block text-muted">{summary}</span>}
+							</span>
+						</a>
+					</li>
+				);
+			})}
+		</ul>
+	)}
+</Layout>

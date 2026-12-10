@@ -1,0 +1,57 @@
+---
+import '../styles/global.css';
+import { a } from '../i18n/admin';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+const admin = Astro.locals.admin;
+
+const links = [
+	['/admin/', a['nav.dashboard']],
+	['/admin/projects/', a['nav.projects']],
+	['/admin/posts/', a['nav.posts']],
+	['/admin/texts/', a['nav.texts']],
+	['/admin/repos/', a['nav.repos']],
+	['/admin/media/', a['nav.media']],
+	['/admin/cv/', a['nav.cv']],
+];
+---
+
+<html lang="tr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex" />
+		<title>{title} | {a['title']}</title>
+	</head>
+	<body class="min-h-screen bg-neutral-100 text-neutral-900">
+		{admin && (
+			<header class="flex flex-wrap items-center gap-4 border-b bg-white px-6 py-3">
+				{links.map(([href, label]) => <a href={href}>{label}</a>)}
+				<a href="/" class="ml-auto">{a['nav.site']}</a>
+				<form method="post" action="/admin/logout">
+					<button>{a['logout']} ({admin.username})</button>
+				</form>
+			</header>
+		)}
+		<main class="mx-auto max-w-4xl p-6">
+			<h1 class="mb-6 text-2xl font-bold">{title}</h1>
+			<slot />
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	@reference "../styles/global.css";
+	.admin-form { @apply flex flex-col gap-3; }
+	.admin-form label { @apply flex flex-col gap-1 text-sm; }
+	.admin-form input:not([type='checkbox']), .admin-form textarea, .admin-form select {
+		@apply rounded border bg-white p-2;
+	}
+	.btn { @apply rounded bg-neutral-900 px-3 py-1 text-white; }
+	.btn-danger { @apply rounded bg-red-700 px-3 py-1 text-white; }
+	.msg { @apply mb-4 rounded border p-3; }
+</style>

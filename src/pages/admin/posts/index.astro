@@ -1,0 +1,23 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { a } from '../../../i18n/admin';
+import { listPosts } from '../../../lib/db/content';
+
+const posts = await listPosts(env.DB);
+---
+
+<AdminLayout title={a['nav.posts']}>
+	<a href="/admin/posts/new" class="btn mb-4 inline-block">{a['common.new']}</a>
+	{posts.length === 0 ? <p>{a['common.empty']}</p> : (
+		<ul class="flex flex-col gap-2">
+			{posts.map((p) => (
+				<li class="flex gap-4 rounded border bg-white p-3">
+					<a href={`/admin/posts/${p.id}`} class="font-bold">{p.title_tr ?? p.title_en}</a>
+					<span class="opacity-60">{[p.title_en && 'EN', p.title_tr && 'TR'].filter(Boolean).join(' · ')}</span>
+					<span class="ml-auto text-sm">{p.is_published ? a['common.published'] : a['common.draft']}</span>
+				</li>
+			))}
+		</ul>
+	)}
+</AdminLayout>

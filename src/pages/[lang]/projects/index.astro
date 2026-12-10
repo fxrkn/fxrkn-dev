@@ -1,0 +1,71 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import ProjectRow from '../../../components/ProjectRow.astro';
+import { isLang, useTranslations } from '../../../i18n/ui';
+import { isCategory, listProjects, usedCategories } from '../../../lib/db/content';
+import { coverImages } from '../../../lib/db/media';
+import { getVisibleRepos } from '../../../lib/github';
+import { projectCard, repoCard } from '../../../lib/project-cards';
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return Astro.rewrite('/404');
+const t = useTranslations(lang);
+
+// ?category=web filters the list; unknown values are ignored
+const param = Astro.url.searchParams.get('category');
+const category = isCategory(param) ? param : null;
+
+const db = env.DB;
+const [projects, repos, covers, categories] = await Promise.all([
+	listProjects(db, true),
+	getVisibleRepos(db),
+	coverImages(db),
+	usedCategories(db),
+]);
+
+const cards = [
+	...projects.filter((p) => !category || p.category === category).map((p) => projectCard(p, lang, covers.get(p.id))),
+	// Repos have no category, so they only show in the unfiltered list
+	...(category ? [] : repos.map((r) => repoCard(r, lang))),
+];
+
+const filters = [
+	{ href: `/${lang}/projects/`, label: t('projects.all'), active: !category },
+	...categories.map((c) => ({
+		href: `/${lang}/projects/?category=${c}`,
+		label: t(`category.${c}`),
+		active: c === category,
+	})),
+];
+---
+
+<Layout title={t('projects.title')} lang={lang} description={t('projects.intro')}>
+	<h1 class="text-4xl font-semibold tracking-tight">{t('projects.title')}</h1>
+	<p class="mt-4 max-w-2xl text-[17px] text-muted">{t('projects.intro')}</p>
+
+	{categories.length > 0 && (
+		<nav class="mt-12 flex flex-wrap gap-x-6 gap-y-2 border-b border-line" aria-label={t('nav.categories')}>
+			{filters.map((f) => (
+				<a
+					href={f.href}
+					aria-current={f.active ? 'page' : undefined}
+					class:list={[
+						'-mb-px border-b-2 pb-3 text-sm transition-colors',
+						f.active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
+					]}
+				>
+					{f.label}
+				</a>
+			))}
+		</nav>
+	)}
+
+	{cards.length === 0 ? (
+		<p class="mt-8 text-muted">{t('projects.empty')}</p>
+	) : (
+		<ul class:list={[categories.length === 0 && 'mt-12 border-t border-line']}>
+			{cards.map((card) => <ProjectRow {...card} />)}
+		</ul>
+	)}
+</Layout>

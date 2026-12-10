@@ -1,0 +1,84 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { a } from '../../../i18n/admin';
+import { deletePost, getPost, savePost, type PostInput } from '../../../lib/db/content';
+import { SLUG_PATTERN, bool, isSlug, isUniqueError, optStr, str } from '../../../lib/form';
+
+const db = env.DB;
+const isNew = Astro.params.id === 'new';
+const id = isNew ? null : Number(Astro.params.id);
+if (id !== null && !Number.isInteger(id)) return Astro.rewrite('/404');
+
+const post = id === null ? null : await getPost(db, id);
+if (id !== null && !post) return Astro.rewrite('/404');
+
+let error = '';
+let values: PostInput | null = post;
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+
+	if (form.get('action') === 'delete' && id !== null) {
+		await deletePost(db, id);
+		return Astro.redirect('/admin/posts/');
+	}
+
+	values = {
+		slug: str(form, 'slug'),
+		title_en: optStr(form, 'title_en'),
+		title_tr: optStr(form, 'title_tr'),
+		summary_en: optStr(form, 'summary_en'),
+		summary_tr: optStr(form, 'summary_tr'),
+		body_en: optStr(form, 'body_en'),
+		body_tr: optStr(form, 'body_tr'),
+		is_published: bool(form, 'is_published'),
+	};
+
+	// At least one language must have a title
+	if (!values.title_en && !values.title_tr) {
+		error = a['common.required'];
+	} else if (!isSlug(values.slug)) {
+		error = a['common.slugInvalid'];
+	} else {
+		try {
+			const savedId = await savePost(db, id, values);
+			return Astro.redirect(`/admin/posts/${savedId}?saved=1`);
+		} catch (err) {
+			if (!isUniqueError(err)) throw err;
+			error = a['common.slugTaken'];
+		}
+	}
+}
+
+const saved = Astro.url.searchParams.has('saved');
+const v = values;
+---
+
+<AdminLayout title={isNew ? `${a['nav.posts']}: ${a['common.new']}` : (post?.title_tr ?? post?.title_en ?? '')}>
+	<a href="/admin/posts/" class="mb-4 inline-block">← {a['common.back']}</a>
+	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
+	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	<p class="mb-4 text-sm opacity-70">{a['posts.hint']}</p>
+
+	<form method="post" class="admin-form">
+		<label>{a['field.slug']}<input name="slug" value={v?.slug} pattern={SLUG_PATTERN} required /></label>
+		<label>{a['field.titleEn']}<input name="title_en" value={v?.title_en ?? ''} /></label>
+		<label>{a['field.summaryEn']}<textarea name="summary_en" rows="2">{v?.summary_en}</textarea></label>
+		<label>{a['field.bodyEn']}<textarea name="body_en" rows="12">{v?.body_en}</textarea></label>
+		<label>{a['field.titleTr']}<input name="title_tr" value={v?.title_tr ?? ''} /></label>
+		<label>{a['field.summaryTr']}<textarea name="summary_tr" rows="2">{v?.summary_tr}</textarea></label>
+		<label>{a['field.bodyTr']}<textarea name="body_tr" rows="12">{v?.body_tr}</textarea></label>
+		<label class="flex-row! items-center">
+			<input name="is_published" type="checkbox" checked={!!v?.is_published} /> {a['field.published']}
+		</label>
+		<button class="btn self-start">{a['common.save']}</button>
+	</form>
+
+	{!isNew && (
+		<form method="post" class="mt-8" onsubmit={`return confirm('${a['common.confirmDelete']}')`}>
+			<input type="hidden" name="action" value="delete" />
+			<button class="btn-danger">{a['common.delete']}</button>
+		</form>
+	)}
+</AdminLayout>

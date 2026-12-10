@@ -1,0 +1,57 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { a } from '../../i18n/admin';
+import { deleteText, listTexts, saveText } from '../../lib/db/content';
+import { str } from '../../lib/form';
+
+const db = env.DB;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const key = str(form, 'key');
+
+	if (!/^[a-z0-9]+(\.[a-z0-9]+)*$/.test(key)) {
+		error = a['texts.keyInvalid'];
+	} else if (form.get('action') === 'delete') {
+		await deleteText(db, key);
+		return Astro.redirect('/admin/texts/');
+	} else {
+		await saveText(db, { key, value_en: str(form, 'value_en'), value_tr: str(form, 'value_tr') });
+		return Astro.redirect('/admin/texts/?saved=1');
+	}
+}
+
+const texts = await listTexts(db);
+const saved = Astro.url.searchParams.has('saved');
+---
+
+<AdminLayout title={a['nav.texts']}>
+	{saved && <p class="msg border-green-400 bg-green-50">{a['common.saved']}</p>}
+	{error && <p class="msg border-red-400 bg-red-50">{error}</p>}
+	<p class="mb-4 text-sm opacity-70">{a['texts.hint']}</p>
+
+	<div class="flex flex-col gap-6">
+		{texts.map((t) => (
+			<form method="post" class="admin-form rounded border bg-white p-4">
+				<input type="hidden" name="key" value={t.key} />
+				<strong>{t.key}</strong>
+				<label>{a['field.valueEn']}<textarea name="value_en" rows="3">{t.value_en}</textarea></label>
+				<label>{a['field.valueTr']}<textarea name="value_tr" rows="3">{t.value_tr}</textarea></label>
+				<div class="flex gap-2">
+					<button class="btn">{a['common.save']}</button>
+					<button class="btn-danger" name="action" value="delete">{a['common.delete']}</button>
+				</div>
+			</form>
+		))}
+
+		<form method="post" class="admin-form rounded border border-dashed bg-white p-4">
+			<strong>{a['common.new']}</strong>
+			<label>{a['field.key']}<input name="key" placeholder="home.intro" required /></label>
+			<label>{a['field.valueEn']}<textarea name="value_en" rows="3"></textarea></label>
+			<label>{a['field.valueTr']}<textarea name="value_tr" rows="3"></textarea></label>
+			<button class="btn self-start">{a['common.save']}</button>
+		</form>
+	</div>
+</AdminLayout>

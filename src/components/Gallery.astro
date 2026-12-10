@@ -1,0 +1,30 @@
+---
+// Image grid on detail pages (projects, posts). Each image links to the full-size file.
+import type { Lang } from '../i18n/ui';
+import { localized } from '../lib/db/content';
+import { mediaUrl, type Media } from '../lib/db/media';
+
+interface Props {
+	images: Media[];
+	lang: Lang;
+	label: string; // accessible name of the gallery, e.g. "Images"
+}
+
+const { images, lang, label } = Astro.props;
+---
+
+{images.length > 0 && (
+	<section aria-label={label} class="mt-12 grid gap-4 sm:grid-cols-2">
+		{images.map((m) => {
+			const alt = localized(m, 'alt', lang) ?? '';
+			return (
+				<figure class="m-0">
+					<a href={mediaUrl(m)} class="block overflow-hidden rounded-lg border border-line bg-surface">
+						<img src={mediaUrl(m)} alt={alt} loading="lazy" decoding="async" class="aspect-[16/10] w-full object-cover" />
+					</a>
+					{alt && <figcaption class="mt-2 text-sm text-faint">{alt}</figcaption>}
+				</figure>
+			);
+		})}
+	</section>
+)}

@@ -1,0 +1,46 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../../layouts/Layout.astro';
+import Gallery from '../../../components/Gallery.astro';
+import { site } from '../../../config/site';
+import { formatDate, isLang, useTranslations } from '../../../i18n/ui';
+import { getPublishedPost, localized } from '../../../lib/db/content';
+import { mediaFor, mediaUrl, splitCover } from '../../../lib/db/media';
+
+const { lang, slug } = Astro.params;
+if (!isLang(lang) || !site.blogEnabled) return Astro.rewrite('/404');
+const t = useTranslations(lang);
+
+const post = slug ? await getPublishedPost(env.DB, slug, lang) : null;
+if (!post) return Astro.rewrite('/404');
+
+const { cover, rest } = splitCover(await mediaFor(env.DB, 'post', post.id));
+const title = localized(post, 'title', lang) ?? '';
+const summary = localized(post, 'summary', lang);
+const body = localized(post, 'body', lang);
+---
+
+<Layout title={title} lang={lang} description={summary ?? undefined}>
+	<article class="mx-auto max-w-[68ch]">
+		<a href={`/${lang}/blog/`} class="group inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink">
+			<svg class="transition-transform group-hover:-translate-x-0.5" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+			{t('blog.back')}
+		</a>
+		<header class="mt-10 border-b border-line pb-8">
+			{post.published_at && <p class="font-mono text-xs text-faint">{formatDate(post.published_at, lang)}</p>}
+			<h1 class="mt-3 text-4xl font-semibold tracking-tight text-balance sm:leading-[1.12]">{title}</h1>
+			{summary && <p class="mt-4 text-xl leading-relaxed text-muted">{summary}</p>}
+		</header>
+		{cover && (
+			<img
+				src={mediaUrl(cover)}
+				alt={localized(cover, 'alt', lang) ?? ''}
+				class="mt-8 w-full rounded-xl border border-line"
+			/>
+		)}
+		<!-- Plain text with line breaks: Astro escapes it, so no HTML/JS can be injected -->
+		{body && <div class="mt-8 text-[17px] leading-[1.75] whitespace-pre-line">{body}</div>}
+
+		<Gallery images={rest} lang={lang} label={t('media.gallery')} />
+	</article>
+</Layout>

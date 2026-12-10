@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Site palette (see docs/design.md).
+  Neutral, warm-gray base. One accent (orange), used sparingly: links on hover, small markers, focus ring.
+  Components read these variables, so toggling the .dark class switches the whole theme.
+*/
+:root {
+	color-scheme: light;
+	--page: #fafaf9;
+	--surface: #ffffff;
+	--line: #e7e5e4;
+	--line-strong: #d6d3d1;
+	--ink: #1c1917;
+	--muted: #57534e;
+	--faint: #78716c;
+	--accent: #c2410c; /* 5.2:1 on --page, safe for text */
+	--ok: #15803d;
+}
+
+.dark {
+	color-scheme: dark;
+	--page: #0e0e0d;
+	--surface: #161615;
+	--line: #262524;
+	--line-strong: #3a3836;
+	--ink: #edecea;
+	--muted: #a8a29e;
+	--faint: #8a847f;
+	--accent: #fb923c;
+	--ok: #4ade80;
+}
+
+/* Tailwind utilities: bg-page, text-muted, border-line, ... */
+@theme inline {
+	--color-page: var(--page);
+	--color-surface: var(--surface);
+	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
+	--color-ink: var(--ink);
+	--color-muted: var(--muted);
+	--color-faint: var(--faint);
+	--color-accent: var(--accent);
+	--color-ok: var(--ok);
+	--font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+
+@layer base {
+	html {
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		text-rendering: optimizeLegibility;
+	}
+	::selection {
+		background-color: var(--accent);
+		color: var(--page);
+	}
+	.site :focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 3px;
+		border-radius: 2px;
+	}
+}
+
+@layer components {
+	/* Small mono label above headings: "// projects", "category", dates */
+	.eyebrow {
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		line-height: 1rem;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--faint);
+	}
+
+	/* Text link with an underline that appears on hover */
+	.link {
+		color: var(--ink);
+		text-decoration-line: underline;
+		text-decoration-color: var(--line-strong);
+		text-underline-offset: 4px;
+		text-decoration-thickness: 1px;
+		transition: text-decoration-color 0.15s, color 0.15s;
+	}
+	.link:hover {
+		color: var(--accent);
+		text-decoration-color: currentColor;
+	}
+
+	/* Tech / stack tag */
+	.tag {
+		display: inline-flex;
+		align-items: center;
+		height: 1.5rem;
+		padding: 0 0.5rem;
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+
+	/* Buttons: solid (ink) and outline */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		height: 2.5rem;
+		padding: 0 1rem;
+		border-radius: 6px;
+		border: 1px solid var(--ink);
+		background-color: var(--ink);
+		color: var(--page);
+		font-size: 0.875rem;
+		font-weight: 500;
+		transition: opacity 0.15s;
+	}
+	.btn:hover { opacity: 0.85; }
+	.btn-ghost {
+		background-color: transparent;
+		color: var(--ink);
+		border-color: var(--line-strong);
+		transition: border-color 0.15s;
+	}
+	.btn-ghost:hover { opacity: 1; border-color: var(--ink); }
+
+	/* Arrow that nudges right when its parent .group is hovered */
+	.nudge {
+		transition: translate 0.2s;
+	}
+	.group:hover .nudge { translate: 3px 0; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.nudge, .link, .btn { transition: none; }
+		.group:hover .nudge { translate: none; }
+	}
+}

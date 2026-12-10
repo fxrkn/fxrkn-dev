@@ -1,0 +1,41 @@
+---
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { defaultLang, useTranslations } from '../../i18n/ui';
+import { CV_KEY, useCvToken } from '../../lib/db/cv';
+
+// Applies to both the PDF and the "invalid link" page
+const privateHeaders = {
+	'Cache-Control': 'private, no-store',
+	'X-Robots-Tag': 'noindex, nofollow',
+	'Referrer-Policy': 'no-referrer', // the token never leaks via the Referer header
+};
+
+const token = Astro.params.token ?? '';
+const linkId = /^[A-Za-z0-9_-]{43}$/.test(token) ? await useCvToken(env.DB, token) : null;
+const pdf = linkId ? await env.CV.get(CV_KEY) : null;
+
+if (pdf) {
+	return new Response(pdf.body, {
+		headers: {
+			...privateHeaders,
+			'Content-Type': 'application/pdf',
+			'Content-Disposition': 'inline; filename="cv.pdf"',
+			'X-Content-Type-Options': 'nosniff',
+		},
+	});
+}
+
+// Same response for unknown, expired and revoked links (reveals nothing)
+for (const [name, value] of Object.entries(privateHeaders)) Astro.response.headers.set(name, value);
+Astro.response.status = 404;
+const t = useTranslations(defaultLang);
+---
+
+<Layout title={t('cv.invalid.title')} lang={defaultLang}>
+	<section class="py-12">
+		<p class="font-mono text-sm text-accent">cv</p>
+		<h1 class="mt-3 text-4xl font-semibold tracking-tight">{t('cv.invalid.title')}</h1>
+		<p class="mt-4 max-w-xl text-[17px] text-muted">{t('cv.invalid.body')}</p>
+	</section>
+</Layout>
