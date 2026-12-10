@@ -9,14 +9,18 @@
 */
 :root {
 	color-scheme: light;
-	--page: #fafaf9;
-	--surface: #ffffff;
-	--line: #e7e5e4;
-	--line-strong: #d6d3d1;
+	/*
+	  Warm "paper" page: softer on the eyes than gray at the same lightness, less glare than white.
+	  Surfaces (cards, row hover) are a warm near-white on top of it.
+	*/
+	--page: #f0ede6;
+	--surface: #fdfcfa;
+	--line: #dcd8cf;
+	--line-strong: #c9c4b9;
 	--ink: #1c1917;
-	--muted: #57534e;
-	--faint: #78716c;
-	--accent: #c2410c; /* 5.2:1 on --page, safe for text */
+	--muted: #57534e; /* 6.5:1 on --page */
+	--faint: #67605b; /* 5.3:1 on --page */
+	--accent: #b93d0b; /* 4.8:1 on --page, safe for text */
 	--ok: #15803d;
 }
 
@@ -31,6 +35,7 @@
 	--faint: #8a847f;
 	--accent: #fb923c;
 	--ok: #4ade80;
+	--dot: rgb(237 236 234 / 0.11);
 }
 
 /* Tailwind utilities: bg-page, text-muted, border-line, ... */
@@ -46,6 +51,10 @@
 	--color-ok: var(--ok);
 	--font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+
+@keyframes cursor-blink {
+	50% { opacity: 0; }
 }
 
 @layer base {
@@ -134,7 +143,35 @@
 	}
 	.group:hover .nudge { translate: 3px 0; }
 
+	/* Terminal block cursor after the typed name */
+	.type-cursor {
+		display: inline-block;
+		width: 0.5em;
+		height: 0.95em;
+		margin-left: 0.08em;
+		vertical-align: -0.1em;
+		background-color: var(--accent);
+		animation: cursor-blink 1.1s steps(1) infinite;
+	}
+
+	/*
+	  Home page intro backdrop, fading out towards the content.
+	  Dark theme: faint dot grid ("night sky"). Light theme: soft warm-gray wash
+	  (dots looked like graph paper on white).
+	*/
+	.dot-fade {
+		background-image: radial-gradient(var(--dot) 1px, transparent 1.4px);
+		background-size: 22px 22px;
+		mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.55) 45%, transparent 100%);
+	}
+	:root:not(.dark) .dot-fade {
+		background-image: linear-gradient(to bottom, rgb(125 108 85 / 0.14), rgb(125 108 85 / 0.05) 55%, transparent);
+		background-size: 100% 100%;
+		mask-image: none;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
+		.type-cursor { animation: none; }
 		.nudge, .link, .btn { transition: none; }
 		.group:hover .nudge { translate: none; }
 	}

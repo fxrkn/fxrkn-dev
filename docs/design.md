@@ -11,10 +11,12 @@ Durum: **Sürüm 4, içerik yazılırken kullanılacak geçici tasarım olarak s
 
 ## Sürüm 4 (güncel)
 
-- Üst menü (logo, Projeler, Yazılar, dil, tema). Kenar çubuğu yok. Tek sütun, `max-w-4xl`. Bölümler kutu yerine boşluk ve ince çizgiyle ayrılır.
-- Renk: sıcak gri + tek vurgu (turuncu), sadece hover/seçim/odakta. Ana buton metin renginde (açıkta siyah, koyuda beyaz).
+- Üst menü (logo `fxrkn.dev`, Projeler, Yazılar, dil, tema).
+- Ana sayfa ismi ve unvanı: varsayılan "furkan" (`site.owner`) ve "Software Developer / Yazılım geliştirici" (`ui.ts` `profile.role`). Admin'deki `profile.name` / `profile.role` bunları ezer. "Engineer" / "Mühendis" bilinçli olarak kullanılmıyor (TR'de mühendis unvanı lisans gerektirir). Kenar çubuğu yok. Tek sütun, `max-w-4xl`. Bölümler kutu yerine boşluk ve ince çizgiyle ayrılır.
+- Renk: sıcak gri + tek vurgu (turuncu), sadece hover/seçim/odakta ve isimdeki imleçte. Açık temada zemin sıcak kâğıt tonu (`#f0ede6`), yüzeyler (kart, hover) sıcak beyaz (`#fdfcfa`). Neden: göz yorgunluğunu asıl ekran parlaklığı belirliyor; aynı koyulukta sıcak ton griden yumuşak algılanıyor, daha koyu gri ise kirli görünüp kontrastı düşürüyor (denenenler: `#fafaf9`, `#f5f5f4`, `#eeedeb`). Gradyan bilerek nötr/sıcak gri; turuncu imlecin tek odak kalması için. Ana buton metin renginde (açıkta siyah, koyuda beyaz).
 - Font: IBM Plex Sans + IBM Plex Mono (`@fontsource`, kendi sunucumuzdan).
 - Ana sayfa: giriş (durum, isim, rol, bio, butonlar) → şu an çalışılan proje → seçili işler (ilk 5) → yetenekler → son yazılar.
+- Giriş: isim (`profile.name`) mono fontla, terminaldeymiş gibi harf harf yazılır + yanıp sönen turuncu blok imleç. Arkasında aşağı doğru kaybolan zemin (`dot-fade`): koyu temada silik nokta ızgarası, açık temada yumuşak sıcak gri gradyan (beyazda noktalar milimetrik kâğıt gibi duruyordu). Hareket azaltma açıksa animasyon yok; ekran okuyucu ismi düz metin alır.
 - Resimler: listelerde (projeler, yazılar) kapak solda (mobilde üstte), yoksa yer tutucu yok. Detay sayfasında kapak başta büyük, diğerleri metnin altında galeri.
 - Ortak sınıflar (`src/styles/global.css`): `eyebrow`, `link`, `tag`, `btn`, `btn-ghost`, `nudge`. Bileşenler: `ProjectRow`, `Cover`, `Gallery`.
 - Arşiv kopyası: `docs/design-archive/v4.zip` (resim desteğinden önceki hali).

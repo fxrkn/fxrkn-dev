@@ -35,16 +35,20 @@ const shownCards = cards.slice(0, 5);
 
 const profile = {
 	name: texts['profile.name'],
-	role: texts['profile.role'],
+	role: texts['profile.role'] ?? t('profile.role'), // default title until set in the admin panel
 	bio: texts['profile.bio'],
 	location: texts['profile.location'],
 	status: texts['profile.status'],
 };
 const skills = (texts['profile.skills'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const latestPosts = posts.slice(0, 3);
+const name = profile.name ?? site.owner;
 ---
 
 <Layout title={profile.name ?? t('home.title')} lang={lang} description={profile.bio ?? profile.role}>
+	<!-- Dotted backdrop behind the intro, fading out towards the content (decoration only) -->
+	<div class="dot-fade pointer-events-none absolute inset-x-0 top-14 -z-10 h-[34rem]" aria-hidden="true"></div>
+
 	<!-- Intro -->
 	<section>
 		{(profile.status || profile.location) && (
@@ -60,9 +64,28 @@ const latestPosts = posts.slice(0, 3);
 			</p>
 		)}
 
-		<h1 class="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-[1.08]">
-			{profile.name ?? site.name}
+		<!--
+			Name typed out like in a terminal. Screen readers and search engines get the plain text (sr-only);
+			the visible copy starts filled in, so it still shows without JavaScript.
+		-->
+		<h1 class="mt-5 font-mono text-4xl font-normal tracking-tight sm:text-5xl sm:leading-[1.08]">
+			<span class="sr-only">{name}</span>
+			<span aria-hidden="true"><span id="typed">{name}</span><span class="type-cursor"></span></span>
 		</h1>
+		<script is:inline>
+			(() => {
+				const el = document.getElementById('typed');
+				if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+				const text = el.textContent;
+				el.textContent = '';
+				let i = 0;
+				const step = () => {
+					el.textContent = text.slice(0, ++i);
+					if (i < text.length) setTimeout(step, 70 + Math.random() * 70);
+				};
+				setTimeout(step, 350);
+			})();
+		</script>
 		{profile.role && <p class="mt-3 text-xl tracking-tight text-muted sm:text-2xl">{profile.role}</p>}
 		{profile.bio && <p class="mt-7 max-w-2xl text-[17px] leading-relaxed whitespace-pre-line text-muted">{profile.bio}</p>}
 
