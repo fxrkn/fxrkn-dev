@@ -1,0 +1,72 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { a } from '../../i18n/admin';
+import { getSettings, isGithubUsername, linksToText, parseLinks, parseUrls, saveSettings } from '../../lib/db/settings';
+import { str } from '../../lib/form';
+
+const db = env.DB;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const name = str(form, 'name');
+	const owner = str(form, 'owner');
+	const githubUsername = str(form, 'github_username');
+	const links = parseLinks(str(form, 'links'));
+	const mods = parseUrls(str(form, 'mod_profiles'));
+
+	if (!name || !owner || name.length > 60 || owner.length > 60) {
+		error = a['settings.nameInvalid'];
+	} else if (githubUsername && !isGithubUsername(githubUsername)) {
+		error = a['settings.githubInvalid'];
+	} else if (!links.ok) {
+		error = links.error === 'label' ? a['settings.linksLabelInvalid'] : a['settings.urlInvalid'];
+	} else if (!mods.ok) {
+		error = a['settings.urlInvalid'];
+	} else {
+		// New GitHub account: drop the cached repo list (github_cache) so the next load refetches.
+		// The owner's show/hide choices live in github_repos and are kept.
+		const previous = await getSettings(db);
+		const extra = previous.githubUsername !== githubUsername ? [db.prepare('DELETE FROM github_cache')] : [];
+		await saveSettings(
+			db,
+			{
+				'site.name': name,
+				'site.owner': owner,
+				'github.username': githubUsername,
+				links: JSON.stringify(links.value),
+				mod_profiles: JSON.stringify(mods.value),
+			},
+			extra,
+		);
+		return Astro.redirect('/admin/settings/?saved=1');
+	}
+}
+
+const s = await getSettings(db);
+const saved = Astro.url.searchParams.has('saved');
+---
+
+<AdminLayout title={a['nav.settings']}>
+	{saved && <p class="msg msg-ok">{a['common.saved']}</p>}
+	{error && <p class="msg msg-error">{error}</p>}
+	<p class="mb-4 text-sm opacity-70">{a['settings.hint']}</p>
+
+	<form method="post" class="admin-form rounded border bg-surface p-4">
+		<label>{a['field.siteName']}<input name="name" value={s.name} maxlength="60" required /></label>
+		<label>{a['field.siteOwner']}<input name="owner" value={s.owner} maxlength="60" required /></label>
+		<label>{a['field.githubUsername']}<input name="github_username" value={s.githubUsername} maxlength="39" /></label>
+		<label>
+			{a['field.links']}
+			<textarea name="links" rows="4" placeholder="GitHub | https://github.com/...">{linksToText(s.links)}</textarea>
+			<small class="opacity-70">{a['settings.linksHint']}</small>
+		</label>
+		<label>
+			{a['field.modProfiles']}
+			<textarea name="mod_profiles" rows="3" placeholder="https://steamcommunity.com/id/.../myworkshopfiles/">{s.modProfiles.join('\n')}</textarea>
+			<small class="opacity-70">{a['settings.modProfilesHint']}</small>
+		</label>
+		<button class="btn self-start">{a['common.save']}</button>
+	</form>
+</AdminLayout>

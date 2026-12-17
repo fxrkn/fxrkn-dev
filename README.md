@@ -6,6 +6,15 @@ npm create astro@latest -- --template minimal
 
 > 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
 
+## Using this as a template
+
+1. Clone the repo and run `npm install`.
+2. Copy `.env.example` to `.env` and set `SITE_URL` to your domain.
+3. Optionally rename the resources in `wrangler.jsonc` and set the real D1 `database_id` before deploying.
+4. Apply the migrations: `npx wrangler d1 migrations apply <database_name> --local` (use `--remote` for production).
+5. Create the admin user: `npm run admin:create -- <username> --local`.
+6. Run `npm run dev`, log in at `/admin`, and fill in `/admin/settings` (site name, owner name, GitHub username, links).
+
 ## 🚀 Project Structure
 
 Inside of your Astro project, you'll see the following folders and files:

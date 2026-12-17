@@ -6,7 +6,7 @@
 // so it doesn't end up in shell history.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hashPassword } from '../src/lib/auth/password.ts';
@@ -47,13 +47,21 @@ DELETE FROM sessions WHERE admin_id = (SELECT id FROM admins WHERE username = '$
 `;
 
 // SQL goes through a temp file instead of the command line
-const dir = mkdtempSync(join(tmpdir(), 'fxrkn-'));
+const dir = mkdtempSync(join(tmpdir(), 'site-'));
 const file = join(dir, 'admin.sql');
 writeFileSync(file, sql);
 
+// D1 database name comes from wrangler.jsonc (JSONC: // comments are stripped, but never inside strings like URLs)
+const config = readFileSync('wrangler.jsonc', 'utf8').replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (_match, str) => str ?? '');
+const dbName = /"database_name"\s*:\s*"([^"]+)"/.exec(config)?.[1];
+if (!dbName) {
+	console.error('No d1_databases database_name found in wrangler.jsonc');
+	process.exit(1);
+}
+
 // Run wrangler's JS directly with node: no shell, so arguments are never interpreted
 const wrangler = join('node_modules', 'wrangler', 'bin', 'wrangler.js');
-const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', 'fxrkn-dev', target, '--file', file], {
+const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', dbName, target, '--file', file], {
 	stdio: 'inherit',
 });
 rmSync(dir, { recursive: true, force: true });

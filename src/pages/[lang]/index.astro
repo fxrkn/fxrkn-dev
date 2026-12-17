@@ -16,10 +16,11 @@ if (!isLang(lang)) return Astro.rewrite('/404');
 const t = useTranslations(lang);
 
 const db = env.DB;
+const settings = await Astro.locals.getSettings();
 const [texts, projects, repos, covers, posts] = await Promise.all([
 	getTexts(db, lang), // editable in the admin panel (Site texts)
 	listProjects(db, true),
-	getVisibleRepos(db),
+	getVisibleRepos(db, settings.githubUsername),
 	coverImages(db),
 	site.blogEnabled ? listPublishedPosts(db, lang) : Promise.resolve([]),
 ]);
@@ -44,7 +45,7 @@ const profile = {
 };
 const skills = (texts['profile.skills'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const latestPosts = posts.slice(0, 3);
-const name = profile.name ?? site.owner;
+const name = profile.name ?? settings.owner;
 ---
 
 <Layout title={profile.name ?? t('home.title')} lang={lang} description={profile.bio ?? profile.role}>
@@ -96,7 +97,7 @@ const name = profile.name ?? site.owner;
 				{t('home.cta')}
 				<svg class="nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
 			</a>
-			{site.links.map((link) => (
+			{settings.links.map((link) => (
 				<a href={link.href} rel="noopener me" class="btn btn-ghost">{link.label}</a>
 			))}
 		</div>

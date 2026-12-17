@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:workers';
-import { github } from '../config/github';
 import { isCategory, type ProjectCategory } from './db/content';
 
 export interface Repo {
@@ -26,17 +25,17 @@ export type VisibleRepo = Repo & Pick<RepoSetting, 'category' | 'sort_order'>;
 const CACHE_TTL = 60 * 60; // 1 hour
 const now = () => Math.floor(Date.now() / 1000);
 
-async function fetchFromGitHub(): Promise<Repo[] | null> {
+async function fetchFromGitHub(username: string): Promise<Repo[] | null> {
 	const headers: Record<string, string> = {
 		Accept: 'application/vnd.github+json',
-		'User-Agent': 'fxrkn.dev', // GitHub API requires a User-Agent
+		'User-Agent': 'personal-site', // GitHub API requires a non-empty User-Agent
 	};
 	const token = (env as { GITHUB_TOKEN?: string }).GITHUB_TOKEN;
 	if (token) headers.Authorization = `Bearer ${token}`;
 
 	try {
 		// /users/:name/repos only returns PUBLIC repos
-		const res = await fetch(`https://api.github.com/users/${github.username}/repos?per_page=100`, {
+		const res = await fetch(`https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100`, {
 			headers,
 		});
 		if (!res.ok) {
@@ -55,7 +54,9 @@ async function fetchFromGitHub(): Promise<Repo[] | null> {
 }
 
 // All public repos, cached in D1 for an hour. If GitHub fails, the stale cache is used.
-export async function getAllRepos(db: D1Database, forceRefresh = false): Promise<Repo[]> {
+// An empty username (Settings page) means "no GitHub": nothing is fetched and the list is empty.
+export async function getAllRepos(db: D1Database, username: string, forceRefresh = false): Promise<Repo[]> {
+	if (!username) return [];
 	const cached = await db
 		.prepare('SELECT data, fetched_at FROM github_cache WHERE id = 1')
 		.first<{ data: string; fetched_at: number }>();
@@ -64,7 +65,7 @@ export async function getAllRepos(db: D1Database, forceRefresh = false): Promise
 		return JSON.parse(cached.data);
 	}
 
-	const fresh = await fetchFromGitHub();
+	const fresh = await fetchFromGitHub(username);
 	if (!fresh) return cached ? JSON.parse(cached.data) : [];
 
 	await db
@@ -84,10 +85,11 @@ export async function getRepoSettings(db: D1Database): Promise<RepoSetting[]> {
 }
 
 // Repos chosen in the admin panel, in the chosen order, with their type
-export async function getVisibleRepos(db: D1Database): Promise<VisibleRepo[]> {
+export async function getVisibleRepos(db: D1Database, username: string): Promise<VisibleRepo[]> {
+	if (!username) return [];
 	const settings = new Map((await getRepoSettings(db)).filter((s) => s.is_visible).map((s) => [s.name, s]));
 	if (settings.size === 0) return [];
-	return (await getAllRepos(db))
+	return (await getAllRepos(db, username))
 		.filter((r) => settings.has(r.name))
 		.map((r) => ({ ...r, category: settings.get(r.name)!.category, sort_order: settings.get(r.name)!.sort_order }))
 		.sort((a, b) => a.sort_order - b.sort_order);

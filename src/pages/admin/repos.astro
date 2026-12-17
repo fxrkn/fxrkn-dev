@@ -10,6 +10,7 @@ import { useTranslations } from '../../i18n/ui';
 const label = useTranslations('tr');
 
 const db = env.DB;
+const { githubUsername } = await Astro.locals.getSettings();
 let refresh = false;
 
 if (Astro.request.method === 'POST') {
@@ -18,7 +19,7 @@ if (Astro.request.method === 'POST') {
 		refresh = true;
 	} else {
 		// Only names that really exist in the (public) repo list are accepted
-		const known = new Set((await getAllRepos(db)).map((r) => r.name));
+		const known = new Set((await getAllRepos(db, githubUsername)).map((r) => r.name));
 		const settings = [...known].map((name) => {
 			const category = String(form.get(`category:${name}`) ?? '');
 			return {
@@ -33,7 +34,7 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-const repos = await getAllRepos(db, refresh);
+const repos = await getAllRepos(db, githubUsername, refresh);
 const settings = new Map((await getRepoSettings(db)).map((s) => [s.name, s]));
 const saved = Astro.url.searchParams.has('saved');
 ---

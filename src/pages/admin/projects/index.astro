@@ -12,6 +12,7 @@ import { getAllRepos, getRepoSettings, setRepoVisible } from '../../../lib/githu
 
 const label = useTranslations('tr');
 const db = env.DB;
+const { githubUsername } = await Astro.locals.getSettings();
 
 const FILTERS = ['all', 'projects', 'github', 'mods', 'drafts'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -26,13 +27,13 @@ if (Astro.request.method === 'POST') {
 	} else if (action === 'show' || action === 'hide') {
 		// Only names that really exist in the (public) GitHub list are accepted
 		const name = str(form, 'repo');
-		if ((await getAllRepos(db)).some((r) => r.name === name)) await setRepoVisible(db, name, action === 'show');
+		if ((await getAllRepos(db, githubUsername)).some((r) => r.name === name)) await setRepoVisible(db, name, action === 'show');
 	}
 	return Astro.redirect(`/admin/projects/?filter=${filter}`); // back to the same filter
 }
 
 const [projects, covers, repos, repoSettings] = await Promise.all([
-	listProjects(db, false), coverImages(db), getAllRepos(db), getRepoSettings(db),
+	listProjects(db, false), coverImages(db), getAllRepos(db, githubUsername), getRepoSettings(db),
 ]);
 const settings = new Map(repoSettings.map((s) => [s.name, s]));
 

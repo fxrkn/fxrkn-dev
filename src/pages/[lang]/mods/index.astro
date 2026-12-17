@@ -4,7 +4,6 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
 import ProjectRow from '../../../components/ProjectRow.astro';
-import { site } from '../../../config/site';
 import { isLang, useTranslations } from '../../../i18n/ui';
 import { listProjects, parseStack } from '../../../lib/db/content';
 import { coverImages } from '../../../lib/db/media';
@@ -16,7 +15,7 @@ if (!isLang(lang)) return Astro.rewrite('/404');
 const t = useTranslations(lang);
 
 const db = env.DB;
-const [projects, covers] = await Promise.all([listProjects(db, true), coverImages(db)]);
+const [projects, covers, settings] = await Promise.all([listProjects(db, true), coverImages(db), Astro.locals.getSettings()]);
 
 // Group by game: the first "tech" entry of a mod is its game (set by the Steam import)
 const games = new Map<string, CardData[]>();
@@ -28,7 +27,7 @@ for (const p of projects.filter((p) => p.category === 'mod')) {
 }
 
 // Only links whose platform is known get a button (label = platform name)
-const profiles = site.modProfiles
+const profiles = settings.modProfiles
 	.map((href) => ({ href, label: platformName(href) }))
 	.filter((p): p is { href: string; label: string } => p.label !== null);
 ---

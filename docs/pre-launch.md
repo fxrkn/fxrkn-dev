@@ -2,10 +2,10 @@
 
 Tasks deferred until before going live.
 
-- [ ] Move fxrkn.dev DNS to Cloudflare.
-- [ ] Create Cloudflare account resources: D1 `fxrkn-dev`, R2 `fxrkn-dev-media`, R2 `fxrkn-dev-cv`.
+- [ ] Move the site domain DNS to Cloudflare, and set `SITE_URL` for the production build.
+- [ ] Create Cloudflare account resources: D1 `personal-site`, R2 `personal-site-media`, R2 `personal-site-cv`.
 - [ ] Replace placeholder `database_id` in `wrangler.jsonc` with the real one.
-- [ ] Apply migrations remotely: `npx wrangler d1 migrations apply fxrkn-dev --remote`.
+- [ ] Apply migrations remotely: `npx wrangler d1 migrations apply personal-site --remote`.
 - [ ] Upload CV to the CV bucket (strip PDF metadata first).
 - [ ] Create GitHub read-only token, store with `wrangler secret put`.
 - [ ] Measure login CPU time on Cloudflare; tune `ITERATIONS` in `src/lib/auth/password.ts` (<10ms) and regenerate `DUMMY_HASH`.

@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import { loadEnv } from 'vite';
 
 import react from '@astrojs/react';
 
@@ -7,9 +8,12 @@ import tailwindcss from '@tailwindcss/vite';
 
 import cloudflare from '@astrojs/cloudflare';
 
+// SITE_URL comes from .env (see .env.example) or the build environment
+const { SITE_URL } = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
+
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://fxrkn.dev',
+  site: SITE_URL || 'http://localhost:4321',
   output: 'server',
   integrations: [react()],
 

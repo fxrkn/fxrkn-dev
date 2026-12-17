@@ -32,9 +32,11 @@ const nav = [
 		: []),
 ];
 
-// "fxrkn.dev" -> "fxrkn" + ".dev" (the ending is dimmed)
-const dot = site.name.lastIndexOf('.');
-const [logoMain, logoEnd] = dot > 0 ? [site.name.slice(0, dot), site.name.slice(dot)] : [site.name, ''];
+const settings = await Astro.locals.getSettings();
+
+// "example.dev" -> "example" + ".dev" (the last segment is dimmed); a name without a dot is shown plain
+const dot = settings.name.lastIndexOf('.');
+const [logoMain, logoEnd] = dot > 0 ? [settings.name.slice(0, dot), settings.name.slice(dot)] : [settings.name, ''];
 const year = new Date().getFullYear();
 ---
 
@@ -44,7 +46,7 @@ const year = new Date().getFullYear();
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		{description && <meta name="description" content={description} />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<title>{title} | {site.name}</title>
+		<title>{title} | {settings.name}</title>
 		<script is:inline>
 			const saved = localStorage.getItem('theme');
 			const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -105,9 +107,9 @@ const year = new Date().getFullYear();
 
 		<footer class="border-t border-line">
 			<div class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-8 text-sm text-faint">
-				<span class="font-mono text-xs">© {year} {site.name}</span>
+				<span class="font-mono text-xs">© {year} {settings.name}</span>
 				<div class="flex-1"></div>
-				{site.links.map((link) => (
+				{settings.links.map((link) => (
 					<a href={link.href} rel="noopener me" class="transition-colors hover:text-ink">{link.label}</a>
 				))}
 			</div>

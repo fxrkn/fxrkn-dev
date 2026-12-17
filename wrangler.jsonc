@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": ["global_fetch_strictly_public"],
-	"name": "fxrkn-dev",
+	"name": "personal-site",
 	"main": "@astrojs/cloudflare/entrypoints/server",
 	"assets": {
 		"directory": "./dist",
@@ -14,7 +14,7 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "fxrkn-dev",
+			"database_name": "personal-site",
 			// Placeholder for local dev. Replace with real id before launch (see docs/pre-launch.md)
 			"database_id": "00000000-0000-0000-0000-000000000000",
 			"migrations_dir": "migrations"
@@ -23,12 +23,12 @@
 	"r2_buckets": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "fxrkn-dev-media"
+			"bucket_name": "personal-site-media"
 		},
 		{
 			// Separate bucket: a bug in the media route can never serve the CV
 			"binding": "CV",
-			"bucket_name": "fxrkn-dev-cv"
+			"bucket_name": "personal-site-cv"
 		}
 	]
 }

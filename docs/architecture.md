@@ -24,8 +24,9 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 | Nerede | Ne |
 |---|---|
 | D1 | Projeler, yazılar, gösterilecek GitHub repoları, CV linkleri, erişim logları |
-| R2 `fxrkn-dev-media` (binding `MEDIA`) | Görseller |
-| R2 `fxrkn-dev-cv` (binding `CV`) | CV PDF. Ayrı bucket: medya rotasındaki bir hata CV'yi sunamaz |
+| D1 `site_settings` | Site adı, sahip adı, GitHub kullanıcı adı, iletişim linkleri, mod profilleri (tek dilli, admin → Ayarlar). `src/config/site.ts` ve `github.ts` sadece kayıt yoksa yedek değer verir |
+| R2 `personal-site-media` (binding `MEDIA`) | Görseller |
+| R2 `personal-site-cv` (binding `CV`) | CV PDF. Ayrı bucket: medya rotasındaki bir hata CV'yi sunamaz |
 | `src/i18n/ui.ts` | Arayüz metinleri (EN/TR) |
 
 - İçerik alanları iki dilli (EN/TR).
@@ -63,7 +64,8 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 
 | Yer | Ne |
 |---|---|
-| `src/middleware.ts` | `/admin/*` oturum kontrolü + güvenlik header'ları |
+| `src/middleware.ts` | `/admin/*` oturum kontrolü + güvenlik header'ları; `Astro.locals.getSettings()` (istek başına en fazla bir D1 sorgusu) |
+| `src/lib/db/settings.ts` | `site_settings` okuma / yazma, doğrulama yardımcıları |
 | `src/lib/auth/` | Şifre hash, oturum, brute-force |
 | `src/lib/db/` | D1 sorguları (içerik, görsel, CV) |
 | `src/lib/github.ts` | GitHub API + D1 önbelleği |
@@ -73,6 +75,8 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 | `src/pages/media/[key].ts` | Görselleri R2'den sunar |
 | `scripts/create-admin.ts` | Admin oluştur / şifre sıfırla |
 | `migrations/` | D1 şeması |
+
+Site ayarları (`site_settings`, admin → Ayarlar): `site.name`, `site.owner`, `github.username` (boşsa repo gösterilmez; değişirse repo önbelleği silinir), `links`, `mod_profiles` (ikisi JSON). Alan adı koda yazılmaz, `SITE_URL` ortam değişkeninden gelir (`.env.example`).
 
 Kullanılan site metni anahtarları: `profile.name`, `profile.role`, `profile.bio`, `profile.location`, `profile.status`, `profile.skills` (virgülle ayrılmış).
 
@@ -93,4 +97,4 @@ Steam Workshop içe aktarma: admin → Projeler → "Steam Workshop'tan ekle" (`
 - Yerelde D1/R2 `wrangler` ile simüle edilir (`.wrangler/` klasörü). Cloudflare hesabı canlıya kadar şart değil.
 - Binding'lere erişim: `import { env } from 'cloudflare:workers'` → `env.DB`, `env.MEDIA`, `env.CV`.
 - `wrangler.jsonc` değişince `npx wrangler types` çalıştırılır (tipleri günceller).
-- Şema değişikliği: yeni dosya `migrations/000N_*.sql`, sonra `npx wrangler d1 migrations apply fxrkn-dev --local`.
+- Şema değişikliği: yeni dosya `migrations/000N_*.sql`, sonra `npx wrangler d1 migrations apply personal-site --local`.

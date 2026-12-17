@@ -1,11 +1,17 @@
 import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
+import { getSettings } from './lib/db/settings';
 import { SESSION_COOKIE, validateSession } from './lib/auth/session';
 
 const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/login/'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;
+
+	// Lazy and memoized: costs nothing unless a page asks, and queries D1 at most once per request
+	let settings: ReturnType<typeof getSettings> | undefined;
+	context.locals.getSettings = () => (settings ??= getSettings(env.DB));
+
 	if (!pathname.startsWith('/admin')) return next();
 
 	if (!PUBLIC_ADMIN_PATHS.includes(pathname)) {

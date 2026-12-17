@@ -18,7 +18,8 @@ const param = Astro.url.searchParams.get('category');
 const category = isCategory(param) && param !== 'mod' ? param : null;
 
 const db = env.DB;
-const [projects, repos, covers] = await Promise.all([listProjects(db, true), getVisibleRepos(db), coverImages(db)]);
+const { githubUsername } = await Astro.locals.getSettings();
+const [projects, repos, covers] = await Promise.all([listProjects(db, true), getVisibleRepos(db, githubUsername), coverImages(db)]);
 const all = allCards(projects, repos, lang, covers);
 const types = usedTypes(all);
 const cards = category ? all.filter((c) => (c.category ?? 'other') === category) : all;
