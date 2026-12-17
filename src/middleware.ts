@@ -12,7 +12,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	let settings: ReturnType<typeof getSettings> | undefined;
 	context.locals.getSettings = () => (settings ??= getSettings(env.DB));
 
-	if (!pathname.startsWith('/admin')) return next();
+	// Exactly /admin or below /admin/ (so /administrator is an ordinary path)
+	if (pathname !== '/admin' && !pathname.startsWith('/admin/')) return next();
 
 	if (!PUBLIC_ADMIN_PATHS.includes(pathname)) {
 		const token = context.cookies.get(SESSION_COOKIE)?.value;

@@ -11,9 +11,15 @@ import cloudflare from '@astrojs/cloudflare';
 // SITE_URL comes from .env (see .env.example) or the build environment
 const { SITE_URL } = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
 
+// A production build without SITE_URL has no canonical / og:url tags: warn, but do not fail
+if (!SITE_URL && process.argv.includes('build')) {
+  console.warn('\n[warning] SITE_URL is not set: the build will have no canonical or Open Graph URLs. Set it in .env or the build environment.\n');
+}
+
 // https://astro.build/config
 export default defineConfig({
-  site: SITE_URL || 'http://localhost:4321',
+  // undefined when unset: Astro.site is then empty and the layout skips canonical / og:url
+  site: SITE_URL || undefined,
   output: 'server',
   integrations: [react()],
 

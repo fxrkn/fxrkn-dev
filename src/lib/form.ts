@@ -34,6 +34,17 @@ export function isHttpUrl(value: string): boolean {
 	}
 }
 
+// Link targets for the footer / home buttons: http(s) or mailto: with an address. Blocks javascript:, data:, tel: etc.
+export function isSafeLinkUrl(value: string): boolean {
+	try {
+		const url = new URL(value);
+		if (url.protocol === 'mailto:') return url.pathname.trim() !== '';
+		return ['http:', 'https:'].includes(url.protocol);
+	} catch {
+		return false;
+	}
+}
+
 // D1 throws this when a UNIQUE column (e.g. slug) already has the value
 export const isUniqueError = (err: unknown) => String(err).includes('UNIQUE constraint failed');
 

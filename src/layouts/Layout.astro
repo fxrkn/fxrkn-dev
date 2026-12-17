@@ -15,9 +15,10 @@ interface Props {
 	title: string;
 	lang: Lang;
 	description?: string;
+	noCanonical?: boolean; // error pages: no canonical / og:url
 }
 
-const { title, lang, description } = Astro.props;
+const { title, lang, description, noCanonical = false } = Astro.props;
 const t = useTranslations(lang);
 const path = Astro.url.pathname;
 
@@ -34,10 +35,24 @@ const nav = [
 
 const settings = await Astro.locals.getSettings();
 
-// "example.dev" -> "example" + ".dev" (the last segment is dimmed); a name without a dot is shown plain
+// "example.dev" -> "example" + ".dev" (the ending is dimmed). Only when it looks like a TLD (2-24 letters
+// after the last dot, something before it); otherwise the name is shown plain.
 const dot = settings.name.lastIndexOf('.');
-const [logoMain, logoEnd] = dot > 0 ? [settings.name.slice(0, dot), settings.name.slice(dot)] : [settings.name, ''];
+const isDomain = dot > 0 && /^[a-z]{2,24}$/i.test(settings.name.slice(dot + 1));
+const [logoMain, logoEnd] = isDomain ? [settings.name.slice(0, dot), settings.name.slice(dot)] : [settings.name, ''];
 const year = new Date().getFullYear();
+
+// Canonical + Open Graph only when SITE_URL is set, and only on real language pages
+// (not on /cv/<token> links or 404 pages, which should never be advertised).
+// The path is normalized the same way for canonical and hreflang: duplicate slashes collapsed, and a trailing slash
+// unless the last segment has a dot (a file). This matches the nav links, which always end in "/".
+const cleanPath = path.replace(/\/{2,}/g, '/').replace(/([^/.]+)$/, '$1/');
+const isLangPage = /^\/(en|tr)(\/|$)/.test(cleanPath) && Astro.response.status !== 404 && !noCanonical;
+const base = Astro.site && isLangPage ? Astro.site.origin : null;
+const canonical = base ? base + cleanPath : null;
+const altPath = cleanPath.replace(/^\/(en|tr)(?=\/)/, '');
+// Translations are only known to exist for the index pages (a post or project may exist in one language only)
+const hasAlternates = /^\/(en|tr)(\/(projects|mods|blog))?\/$/.test(cleanPath);
 ---
 
 <html lang={lang}>
@@ -47,6 +62,18 @@ const year = new Date().getFullYear();
 		{description && <meta name="description" content={description} />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<title>{title} | {settings.name}</title>
+		{canonical && (
+			<>
+				<link rel="canonical" href={canonical} />
+				<meta property="og:type" content="website" />
+				<meta property="og:site_name" content={settings.name} />
+				<meta property="og:title" content={title} />
+				<meta property="og:url" content={canonical} />
+				{description && <meta property="og:description" content={description} />}
+				{hasAlternates && languages.map((l) => <link rel="alternate" hreflang={l} href={`${base}/${l}${altPath}`} />)}
+				{hasAlternates && <link rel="alternate" hreflang="x-default" href={`${base}/en${altPath}`} />}
+			</>
+		)}
 		<script is:inline>
 			const saved = localStorage.getItem('theme');
 			const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;

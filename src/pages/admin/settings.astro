@@ -21,14 +21,20 @@ if (Astro.request.method === 'POST') {
 	} else if (githubUsername && !isGithubUsername(githubUsername)) {
 		error = a['settings.githubInvalid'];
 	} else if (!links.ok) {
-		error = links.error === 'label' ? a['settings.linksLabelInvalid'] : a['settings.urlInvalid'];
+		error = { label: a['settings.linksLabelInvalid'], url: a['settings.linksUrlInvalid'], count: a['settings.tooMany'] }[links.error];
 	} else if (!mods.ok) {
-		error = a['settings.urlInvalid'];
+		error = { label: a['settings.urlInvalid'], url: a['settings.urlInvalid'], count: a['settings.tooMany'] }[mods.error];
 	} else {
-		// New GitHub account: drop the cached repo list (github_cache) so the next load refetches.
-		// The owner's show/hide choices live in github_repos and are kept.
-		const previous = await getSettings(db);
-		const extra = previous.githubUsername !== githubUsername ? [db.prepare('DELETE FROM github_cache')] : [];
+		// GitHub account change (usernames are case-insensitive, so a case-only change is not one):
+		// - the cached repo list (github_cache) is dropped so it is refetched for the new account;
+		// - if there WAS a previous account, the show/hide choices (github_repos) are dropped too, otherwise a
+		//   same-named repo on the new account would go public without the owner choosing it.
+		// The first time a username is set there are no earlier choices to protect, so nothing is lost.
+		const previous = (await getSettings(db, { fresh: true })).githubUsername; // fresh: the cache must not hide a change
+		const changed = previous.toLowerCase() !== githubUsername.toLowerCase();
+		const extra = changed
+			? [db.prepare('DELETE FROM github_cache'), ...(previous ? [db.prepare('DELETE FROM github_repos')] : [])]
+			: [];
 		await saveSettings(
 			db,
 			{
@@ -44,7 +50,9 @@ if (Astro.request.method === 'POST') {
 	}
 }
 
-const s = await getSettings(db);
+// Always fresh here: after a save the redirect can land on an isolate with an old cache, and a re-save from
+// stale values would overwrite the new ones. Public pages keep using the cache.
+const s = await getSettings(db, { fresh: true });
 const saved = Astro.url.searchParams.has('saved');
 ---
 
@@ -56,7 +64,10 @@ const saved = Astro.url.searchParams.has('saved');
 	<form method="post" class="admin-form rounded border bg-surface p-4">
 		<label>{a['field.siteName']}<input name="name" value={s.name} maxlength="60" required /></label>
 		<label>{a['field.siteOwner']}<input name="owner" value={s.owner} maxlength="60" required /></label>
-		<label>{a['field.githubUsername']}<input name="github_username" value={s.githubUsername} maxlength="39" /></label>
+		<label>
+			{a['field.githubUsername']}<input name="github_username" value={s.githubUsername} maxlength="39" />
+			<small class="opacity-70">{a['settings.githubWarning']}</small>
+		</label>
 		<label>
 			{a['field.links']}
 			<textarea name="links" rows="4" placeholder="GitHub | https://github.com/...">{linksToText(s.links)}</textarea>

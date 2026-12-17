@@ -5,7 +5,7 @@ import { defaultLang, useTranslations } from '../i18n/ui';
 const t = useTranslations(defaultLang);
 ---
 
-<Layout title={t('notFound.title')} lang={defaultLang}>
+<Layout title={t('notFound.title')} lang={defaultLang} noCanonical>
 	<section class="py-12">
 		<p class="font-mono text-sm text-accent">404</p>
 		<h1 class="mt-3 text-4xl font-semibold tracking-tight">{t('notFound.title')}</h1>

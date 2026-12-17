@@ -16,11 +16,12 @@ if (!isLang(lang)) return Astro.rewrite('/404');
 const t = useTranslations(lang);
 
 const db = env.DB;
-const settings = await Astro.locals.getSettings();
-const [texts, projects, repos, covers, posts] = await Promise.all([
+const settingsP = Astro.locals.getSettings();
+const [settings, texts, projects, repos, covers, posts] = await Promise.all([
+	settingsP,
 	getTexts(db, lang), // editable in the admin panel (Site texts)
 	listProjects(db, true),
-	getVisibleRepos(db, settings.githubUsername),
+	settingsP.then((s) => getVisibleRepos(db, s.githubUsername)), // only this one needs the username
 	coverImages(db),
 	site.blogEnabled ? listPublishedPosts(db, lang) : Promise.resolve([]),
 ]);

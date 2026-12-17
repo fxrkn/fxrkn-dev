@@ -57,23 +57,32 @@ async function fetchFromGitHub(username: string): Promise<Repo[] | null> {
 // An empty username (Settings page) means "no GitHub": nothing is fetched and the list is empty.
 export async function getAllRepos(db: D1Database, username: string, forceRefresh = false): Promise<Repo[]> {
 	if (!username) return [];
-	const cached = await db
+	const row = await db
 		.prepare('SELECT data, fetched_at FROM github_cache WHERE id = 1')
 		.first<{ data: string; fetched_at: number }>();
 
-	if (cached && !forceRefresh && now() - cached.fetched_at < CACHE_TTL) {
-		return JSON.parse(cached.data);
+	// The payload is { username, repos }. Older rows (a bare array) or another account's cache count as no cache.
+	let cached: { repos: Repo[]; fetched_at: number } | null = null;
+	try {
+		const payload = row ? JSON.parse(row.data) : null;
+		if (payload && !Array.isArray(payload) && payload.username === username && Array.isArray(payload.repos)) {
+			cached = { repos: payload.repos, fetched_at: row!.fetched_at };
+		}
+	} catch {
+		// unreadable cache: refetch
 	}
 
+	if (cached && !forceRefresh && now() - cached.fetched_at < CACHE_TTL) return cached.repos;
+
 	const fresh = await fetchFromGitHub(username);
-	if (!fresh) return cached ? JSON.parse(cached.data) : [];
+	if (!fresh) return cached ? cached.repos : [];
 
 	await db
 		.prepare(
 			`INSERT INTO github_cache (id, data, fetched_at) VALUES (1, ?, ?)
 			 ON CONFLICT(id) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at`,
 		)
-		.bind(JSON.stringify(fresh), now())
+		.bind(JSON.stringify({ username, repos: fresh }), now())
 		.run();
 	return fresh;
 }

@@ -76,7 +76,15 @@ Ziyaretçi ──► Cloudflare Worker (Astro, server mode)
 | `scripts/create-admin.ts` | Admin oluştur / şifre sıfırla |
 | `migrations/` | D1 şeması |
 
-Site ayarları (`site_settings`, admin → Ayarlar): `site.name`, `site.owner`, `github.username` (boşsa repo gösterilmez; değişirse repo önbelleği silinir), `links`, `mod_profiles` (ikisi JSON). Alan adı koda yazılmaz, `SITE_URL` ortam değişkeninden gelir (`.env.example`).
+Site ayarları (`site_settings`, admin → Ayarlar): `site.name`, `site.owner`, `github.username` (boşsa repo gösterilmez; değişirse repo önbelleği ve repo seçimleri silinir), `links`, `mod_profiles` (ikisi JSON). Alan adı koda yazılmaz, `SITE_URL` ortam değişkeninden gelir (`.env.example`).
+
+Ayar ayrıntıları:
+- Ayarlar izolat içinde 60 sn önbelleğe alınır (`getSettings`, başarısız okuma önbelleğe yazılmaz). Kaydedince o izolatın önbelleği temizlenir; diğer izolatlar 60 sn'ye kadar eski değeri gösterebilir.
+- `links` için `mailto:` adresleri de kabul edilir (http, https, mailto; en fazla 10 satır, adres en fazla 2048 karakter). `mod_profiles` sadece http(s).
+- GitHub kullanıcı adı başka bir hesapla değişince (büyük/küçük harf farkı sayılmaz) aynı işlemde `github_cache` ve `github_repos` (gösterilecek repo seçimleri) silinir. Kullanıcı adı ilk kez ayarlanıyorsa sadece `github_cache` silinir. Ayarlar sayfası her zaman önbelleksiz okur. Aksi halde yeni hesaptaki aynı adlı repo, sahibi seçmeden yayına girerdi.
+- `github_cache.data` artık `{ username, repos }` tutar; başka kullanıcıya ait ya da eski biçimli önbellek geçersiz sayılır.
+- Favicon `/favicon.svg` rotasından (`src/pages/favicon.svg.ts`, `src/lib/favicon.ts`) üretilir: site adının ilk harfi, tasarım sabit. `public/favicon.svg` yok.
+- `SITE_URL` varsa `Layout.astro` canonical, `og:*` ve (ana sayfa, projeler, modlar, blog liste sayfalarında) hreflang etiketlerini ekler. `/cv/*` ve 404 sayfalarında eklenmez. Yoksa `astro.config.mjs` `site` değerini boş bırakır ve production build uyarı verir.
 
 Kullanılan site metni anahtarları: `profile.name`, `profile.role`, `profile.bio`, `profile.location`, `profile.status`, `profile.skills` (virgülle ayrılmış).
 

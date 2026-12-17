@@ -9,7 +9,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hashPassword } from '../src/lib/auth/password.ts';
+import { dbNameFromConfig } from './wrangler-config.ts';
 
 const [username, target] = process.argv.slice(2);
 
@@ -19,6 +21,16 @@ if (!username || !/^[a-z0-9_-]{3,32}$/.test(username)) {
 }
 if (target !== '--local' && target !== '--remote') {
 	console.error('Specify --local or --remote');
+	process.exit(1);
+}
+
+// D1 database name from wrangler.jsonc (next to this script's parent folder, whatever the current directory is)
+let dbName: string;
+try {
+	dbName = dbNameFromConfig(readFileSync(fileURLToPath(new URL('../wrangler.jsonc', import.meta.url)), 'utf8'));
+} catch (err) {
+	const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+	console.error(missing ? 'wrangler.jsonc not found in the project root.' : (err as Error).message);
 	process.exit(1);
 }
 
@@ -51,17 +63,11 @@ const dir = mkdtempSync(join(tmpdir(), 'site-'));
 const file = join(dir, 'admin.sql');
 writeFileSync(file, sql);
 
-// D1 database name comes from wrangler.jsonc (JSONC: // comments are stripped, but never inside strings like URLs)
-const config = readFileSync('wrangler.jsonc', 'utf8').replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (_match, str) => str ?? '');
-const dbName = /"database_name"\s*:\s*"([^"]+)"/.exec(config)?.[1];
-if (!dbName) {
-	console.error('No d1_databases database_name found in wrangler.jsonc');
-	process.exit(1);
-}
-
 // Run wrangler's JS directly with node: no shell, so arguments are never interpreted
-const wrangler = join('node_modules', 'wrangler', 'bin', 'wrangler.js');
+const root = fileURLToPath(new URL('..', import.meta.url));
+const wrangler = join(root, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const result = spawnSync(process.execPath, [wrangler, 'd1', 'execute', dbName, target, '--file', file], {
+	cwd: root, // wrangler reads wrangler.jsonc and the local state from the project root
 	stdio: 'inherit',
 });
 rmSync(dir, { recursive: true, force: true });
