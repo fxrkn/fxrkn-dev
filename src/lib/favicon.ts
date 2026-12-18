@@ -1,4 +1,21 @@
-// Favicon: dark rounded square, the first letter of the site name, and an orange dot.
+// Favicon: an image (avatar or uploaded favicon) in a rounded square, see src/lib/site-images.ts.
+// Without an image: dark rounded square, the first letter of the site name, and an orange dot.
+import type { SiteImage } from './site-images';
+
+const base64 = (bytes: Uint8Array) => {
+	let s = '';
+	for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return btoa(s);
+};
+
+// The image is embedded (data: URL), so the icon is one file. Its type is always a checked raster type.
+export function renderImageFavicon(image: SiteImage): string {
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<defs><clipPath id="r"><rect width="32" height="32" rx="7" /></clipPath></defs>
+	<image href="data:${image.type};base64,${base64(image.bytes)}" width="32" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#r)" />
+</svg>
+`;
+}
 
 const escapeXml = (s: string) =>
 	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');

@@ -3,7 +3,9 @@ import { github as githubConfig } from '../../config/github';
 import { site as siteConfig } from '../../config/site';
 import { isHttpUrl, isSafeLinkUrl } from '../form';
 
-export const SETTING_KEYS = ['site.name', 'site.owner', 'github.username', 'links', 'mod_profiles'] as const;
+// avatar.version / favicon.version: set (to the upload time) when a custom image is uploaded, empty when none.
+// The file itself is in R2 (see src/lib/site-images.ts); the version only changes the image URLs (cache busting).
+export const SETTING_KEYS = ['site.name', 'site.owner', 'github.username', 'links', 'mod_profiles', 'avatar.version', 'favicon.version'] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export interface SiteLink {
@@ -17,6 +19,8 @@ export interface SiteSettings {
 	githubUsername: string;
 	links: SiteLink[];
 	modProfiles: string[];
+	avatarVersion: string; // '' = no uploaded avatar (the GitHub avatar is used)
+	faviconVersion: string; // '' = no uploaded favicon (the avatar is used)
 }
 
 const LABEL_MAX = 30;
@@ -41,6 +45,8 @@ const defaults = (): SiteSettings => ({
 	githubUsername: githubConfig.username,
 	links: siteConfig.links,
 	modProfiles: siteConfig.modProfiles,
+	avatarVersion: '',
+	faviconVersion: '',
 });
 
 // In-isolate cache (60 s). Saving settings clears it in the isolate that handled the save only;
@@ -86,6 +92,8 @@ function parse(m: Map<string, string>): SiteSettings {
 		modProfiles: Array.isArray(mods)
 			? mods.filter((u): u is string => typeof u === 'string' && isHttpUrl(u))
 			: siteConfig.modProfiles,
+		avatarVersion: m.get('avatar.version') ?? '',
+		faviconVersion: m.get('favicon.version') ?? '',
 	};
 }
 

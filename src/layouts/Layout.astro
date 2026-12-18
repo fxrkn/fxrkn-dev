@@ -10,6 +10,7 @@ import '@fontsource/ibm-plex-mono/latin-ext-400.css';
 import '../styles/global.css';
 import { site } from '../config/site';
 import { languages, useTranslations, type Lang } from '../i18n/ui';
+import { faviconVersion, hasAvatar } from '../lib/site-images';
 
 interface Props {
 	title: string;
@@ -61,7 +62,8 @@ const hasAlternates = /^\/(en|tr)(\/(about|projects|mods|blog))?\/$/.test(cleanP
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		{description && <meta name="description" content={description} />}
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" type="image/svg+xml" href={`/favicon.svg?v=${faviconVersion(settings)}`} />
+		{hasAvatar(settings) && <link rel="apple-touch-icon" href={`/touch-icon?v=${faviconVersion(settings)}`} />}
 		<title>{title} | {settings.name}</title>
 		{canonical && (
 			<>

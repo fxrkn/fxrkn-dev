@@ -5,6 +5,7 @@ import Layout from '../../layouts/Layout.astro';
 import { site } from '../../config/site';
 import { isLang, useTranslations } from '../../i18n/ui';
 import { getTexts } from '../../lib/db/content';
+import { avatarSrc } from '../../lib/site-images';
 
 const { lang } = Astro.params;
 if (!isLang(lang)) return Astro.rewrite('/404');
@@ -17,16 +18,17 @@ const [settings, texts] = await Promise.all([
 
 const profile = {
 	name: texts['profile.name'],
-	role: texts['profile.role'] ?? t('profile.role'), // default title until set in the admin panel
+	role: texts['profile.role'], // no default: a template must not come with someone's title
 	bio: texts['profile.bio'],
 	location: texts['profile.location'],
 	status: texts['profile.status'],
 };
 const skills = (texts['profile.skills'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const name = profile.name ?? settings.owner;
-// GitHub serves the avatar at /<user>.png (redirects to its image host); no username = no avatar
+// Avatar from our own /avatar (uploaded, else the GitHub avatar fetched by the server); none without either.
+// It links to the GitHub profile when there is one.
 const githubUrl = settings.githubUsername ? `https://github.com/${encodeURIComponent(settings.githubUsername)}` : null;
-const avatarUrl = githubUrl && `${githubUrl}.png?size=480`; // 2x of the largest display size (240 px)
+const avatarUrl = avatarSrc(settings);
 
 // Desktop scale: the intro grows in two steps with the screen (xl = 1280 px, 2xl = 1536 px and up)
 
@@ -109,23 +111,21 @@ const quickLinks = [
 			</nav>
 		</div>
 
-		<!-- GitHub avatar (above the text on mobile, to the right on wider screens) -->
+		<!-- Avatar (above the text on mobile, to the right on wider screens); a link to GitHub when there is a username -->
 		{avatarUrl && (
-			<a href={githubUrl} rel="noopener me" class="group order-first flex shrink-0 flex-col gap-2 self-start sm:order-none sm:self-center">
-				<img
-					src={avatarUrl}
-					alt=""
-					width="240"
-					height="240"
-					loading="eager"
-					decoding="async"
-					class="size-24 rounded-xl border border-line object-cover sm:size-40 xl:size-52 xl:rounded-2xl 2xl:size-60"
-				/>
-				<span class="flex items-center gap-1.5 font-mono text-xs text-faint xl:text-sm transition-colors group-hover:text-ink">
-					github
-					<svg class="nudge" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
-				</span>
-			</a>
+			<Fragment>
+				{githubUrl ? (
+					<a href={githubUrl} rel="noopener me" class="group order-first flex shrink-0 flex-col gap-2 self-start sm:order-none sm:self-center">
+						<img src={avatarUrl} alt="" width="240" height="240" loading="eager" decoding="async" class="size-24 rounded-xl border border-line object-cover sm:size-40 xl:size-52 xl:rounded-2xl 2xl:size-60" />
+						<span class="flex items-center gap-1.5 font-mono text-xs text-faint xl:text-sm transition-colors group-hover:text-ink">
+							github
+							<svg class="nudge" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+						</span>
+					</a>
+				) : (
+					<img src={avatarUrl} alt="" width="240" height="240" loading="eager" decoding="async" class="order-first size-24 shrink-0 self-start rounded-xl border border-line object-cover sm:order-none sm:size-40 sm:self-center xl:size-52 xl:rounded-2xl 2xl:size-60" />
+				)}
+			</Fragment>
 		)}
 	</section>
 </Layout>
