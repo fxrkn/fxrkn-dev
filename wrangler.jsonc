@@ -4,6 +4,9 @@
 	"compatibility_flags": ["global_fetch_strictly_public"],
 	"name": "personal-site",
 	"main": "@astrojs/cloudflare/entrypoints/server",
+	// Served only on the custom domain (deploy with --domain, see README): a workers.dev URL
+	// would skip the zone's bot and rate limiting rules.
+	"workers_dev": false,
 	"assets": {
 		"directory": "./dist",
 		"binding": "ASSETS"

@@ -35,7 +35,7 @@ Log in at `/admin/login`, then fill in `/admin/settings` (site name, owner name,
 2. Create both buckets: `npx wrangler r2 bucket create personal-site-media` and `npx wrangler r2 bucket create personal-site-cv`.
 3. Optional secret: `npx wrangler secret put GITHUB_TOKEN` (a read-only GitHub token, only raises the API rate limit). No other secrets are used.
 4. Apply the migrations before the first deploy: `npx wrangler d1 migrations apply personal-site --remote`.
-5. Build with `SITE_URL` set, then deploy: `SITE_URL=https://your-domain npm run build`, then `npx wrangler deploy`. (On Windows PowerShell: `$env:SITE_URL='https://your-domain'; npm run build`.)
+5. Build with `SITE_URL` set, then deploy to your domain: `SITE_URL=https://your-domain npm run build`, then `npx wrangler deploy --domain your-domain`. (On Windows PowerShell: `$env:SITE_URL='https://your-domain'; npm run build`.) The domain must be a zone in the same Cloudflare account. The worker has no workers.dev URL (`workers_dev: false`), so the zone's bot and rate limiting rules cannot be skipped.
 6. Create the admin on the live database: `npm run admin:create -- <username> --remote`.
 
 If you rename the worker, database or buckets, change the names in `wrangler.jsonc` and in the commands above.
