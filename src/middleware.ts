@@ -5,8 +5,17 @@ import { SESSION_COOKIE, validateSession } from './lib/auth/session';
 
 const PUBLIC_ADMIN_PATHS = ['/admin/login', '/admin/login/'];
 
+// Canonical host from SITE_URL (build time). www.<host> redirects to <host> with the same path,
+// so the site has one address. No SITE_URL (local dev) = no redirect.
+const siteHost = import.meta.env.SITE ? new URL(import.meta.env.SITE).host : null;
+
 export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;
+
+	if (siteHost && context.url.host === `www.${siteHost}`) {
+		const target = new URL(context.url.pathname + context.url.search, `https://${siteHost}`);
+		return new Response(null, { status: 301, headers: { Location: target.href } });
+	}
 
 	// Lazy and memoized: costs nothing unless a page asks, and queries D1 at most once per request
 	let settings: ReturnType<typeof getSettings> | undefined;
