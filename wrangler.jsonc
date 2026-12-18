@@ -15,8 +15,7 @@
 		{
 			"binding": "DB",
 			"database_name": "personal-site",
-			// Placeholder for local dev. Replace with real id before launch (see docs/pre-launch.md)
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "f625a6c0-37d5-4c8a-bdc1-d65e2b9b5a8c",
 			"migrations_dir": "migrations"
 		}
 	],
