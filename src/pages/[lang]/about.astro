@@ -1,0 +1,25 @@
+---
+// About: title and the text from the admin panel ("about.body"). The text is left out when it is empty.
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import { isLang, useTranslations } from '../../i18n/ui';
+import { getTexts } from '../../lib/db/content';
+
+const { lang } = Astro.params;
+if (!isLang(lang)) return Astro.rewrite('/404');
+const t = useTranslations(lang);
+
+const texts = await getTexts(env.DB, lang);
+const body = texts['about.body'];
+---
+
+<Layout title={t('nav.about')} lang={lang} description={body?.slice(0, 160)}>
+	<h1 class="text-4xl font-semibold tracking-tight xl:text-5xl">{t('nav.about')}</h1>
+	{body && <p class="mt-8 max-w-2xl text-[17px] leading-relaxed whitespace-pre-line text-muted xl:text-lg 2xl:text-xl">{body}</p>}
+
+	<!-- Quiet pointer to the work, same style as the projects/mods pages -->
+	<a href={`/${lang}/projects/`} class="group mt-12 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink">
+		{t('about.toProjects')}
+		<svg class="nudge" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+	</a>
+</Layout>

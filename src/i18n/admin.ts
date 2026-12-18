@@ -102,7 +102,7 @@ export const a = {
 
 	'posts.hint': 'Bir dili boş bırakırsan yazı o dilde listelenmez.',
 	'texts.hint':
-		'Kullanılan anahtarlar: profile.name, profile.role, profile.bio, profile.location, profile.status, profile.skills (virgülle ayrılmış)',
+		'Kullanılan anahtarlar: profile.name, profile.role, profile.bio, profile.location, profile.status, profile.skills (virgülle ayrılmış), about.body (Hakkımda sayfası)',
 	'texts.keyInvalid': 'Anahtar: küçük harf, rakam ve nokta (ör. home.intro).',
 	'settings.hint':
 		'Site adı, sahip adı ve bağlantılar. GitHub kullanıcı adı boşsa sitede repo gösterilmez. Ana sayfadaki isim, Site metinleri\'ndeki profile.name ile ezilir.',

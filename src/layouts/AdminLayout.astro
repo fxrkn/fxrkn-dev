@@ -42,9 +42,8 @@ const links = [
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<title>{title} | {a['title']}</title>
 		<script is:inline>
-			const saved = localStorage.getItem('theme');
-			const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-			document.documentElement.classList.toggle('dark', dark);
+			// Dark unless the visitor chose light
+			document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light');
 		</script>
 	</head>
 	<body class="admin min-h-screen bg-page font-sans text-[15px] leading-relaxed text-ink">

@@ -8,6 +8,6 @@ export const site = {
 	blogEnabled: false,
 	// Profile buttons on the mods page, one per platform. The label comes from the link (src/lib/platforms.ts).
 	modProfiles: [] as string[],
-	// Contact links in the footer and on the home page. Labels are brand names, so they are not translated.
+	// Contact links in the footer. Labels are brand names, so they are not translated.
 	links: [] as { label: string; href: string }[],
 };

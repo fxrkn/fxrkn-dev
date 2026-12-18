@@ -26,6 +26,7 @@ const path = Astro.url.pathname;
 const pathWithoutLang = path.replace(/^\/(en|tr)(?=\/|$)/, '');
 
 const nav = [
+	{ href: `/${lang}/about/`, label: t('nav.about'), active: path.startsWith(`/${lang}/about`) },
 	{ href: `/${lang}/projects/`, label: t('nav.projects'), active: path.startsWith(`/${lang}/projects`) },
 	{ href: `/${lang}/mods/`, label: t('nav.mods'), active: path.startsWith(`/${lang}/mods`) },
 	...(site.blogEnabled
@@ -52,7 +53,7 @@ const base = Astro.site && isLangPage ? Astro.site.origin : null;
 const canonical = base ? base + cleanPath : null;
 const altPath = cleanPath.replace(/^\/(en|tr)(?=\/)/, '');
 // Translations are only known to exist for the index pages (a post or project may exist in one language only)
-const hasAlternates = /^\/(en|tr)(\/(projects|mods|blog))?\/$/.test(cleanPath);
+const hasAlternates = /^\/(en|tr)(\/(about|projects|mods|blog))?\/$/.test(cleanPath);
 ---
 
 <html lang={lang}>
@@ -75,9 +76,8 @@ const hasAlternates = /^\/(en|tr)(\/(projects|mods|blog))?\/$/.test(cleanPath);
 			</>
 		)}
 		<script is:inline>
-			const saved = localStorage.getItem('theme');
-			const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-			document.documentElement.classList.toggle('dark', dark);
+			// Dark unless the visitor chose light
+			document.documentElement.classList.toggle('dark', localStorage.getItem('theme') !== 'light');
 		</script>
 	</head>
 	<body class="site flex min-h-screen flex-col bg-page font-sans text-[15px] leading-relaxed text-ink">
@@ -86,7 +86,7 @@ const hasAlternates = /^\/(en|tr)(\/(projects|mods|blog))?\/$/.test(cleanPath);
 		</a>
 
 		<header class="sticky top-0 z-40 border-b border-line bg-page/85 backdrop-blur-md">
-			<div class="mx-auto flex h-14 max-w-4xl items-center gap-6 px-6">
+			<div class="mx-auto flex h-14 max-w-4xl xl:max-w-5xl 2xl:max-w-6xl items-center gap-6 px-6">
 				<a href={`/${lang}/`} class="font-mono text-[15px] font-medium tracking-tight" aria-label={t('nav.home')}>
 					{logoMain}<span class="text-faint">{logoEnd}</span>
 				</a>
@@ -128,12 +128,12 @@ const hasAlternates = /^\/(en|tr)(\/(projects|mods|blog))?\/$/.test(cleanPath);
 			</div>
 		</header>
 
-		<main id="main" class="mx-auto w-full max-w-4xl flex-1 px-6 pt-16 pb-24 sm:pt-20">
+		<main id="main" class="mx-auto w-full max-w-4xl xl:max-w-5xl 2xl:max-w-6xl flex-1 px-6 pt-16 pb-24 sm:pt-20">
 			<slot />
 		</main>
 
 		<footer class="border-t border-line">
-			<div class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-8 text-sm text-faint">
+			<div class="mx-auto flex max-w-4xl xl:max-w-5xl 2xl:max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-8 text-sm text-faint">
 				<span class="font-mono text-xs">© {year} {settings.name}</span>
 				<div class="flex-1"></div>
 				{settings.links.map((link) => (

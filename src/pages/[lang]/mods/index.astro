@@ -1,9 +1,9 @@
 ---
-// Game mods: one list per game ("Left 4 Dead 2 · 6"), square preview on the left, text on the right.
-// Same row style as the projects page.
+// Game mods: one grid per game ("Left 4 Dead 2 · 6"), square preview with the name below
+// (2 columns on phones, 3 on tablets, 4 on wide screens).
 import { env } from 'cloudflare:workers';
 import Layout from '../../../layouts/Layout.astro';
-import ProjectRow from '../../../components/ProjectRow.astro';
+import ModTile from '../../../components/ModTile.astro';
 import { isLang, useTranslations } from '../../../i18n/ui';
 import { listProjects, parseStack } from '../../../lib/db/content';
 import { coverImages } from '../../../lib/db/media';
@@ -56,8 +56,8 @@ const profiles = settings.modProfiles
 					<span class="font-mono text-xs text-faint" aria-hidden="true">·</span>
 					<span class="font-mono text-xs text-faint">{mods.length}</span>
 				</h2>
-				<ul>
-					{mods.map((card) => <ProjectRow {...card} square />)}
+				<ul class="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4">
+					{mods.map((card) => <ModTile {...card} />)}
 				</ul>
 			</section>
 		))
